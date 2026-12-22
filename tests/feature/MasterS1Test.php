@@ -77,7 +77,7 @@ final class MasterS1Test extends CIUnitTestCase
 
         $res = $this->withSession($session)
             ->withHeaders(['Accept' => 'application/json'])
-            ->get('/api/admin/poliklinik?page=1&per_page=999999&sort_by=id;DROP+TABLE+users&sort_dir=asc&zona_layanan=1&search=mata');
+            ->get('/api/admin/poliklinik?page=1&per_page=999999&sort_by=id;DROP+TABLE+users&sort_dir=asc&zona_layanan=ZONA_1&search=mata');
 
         $res->assertStatus(200);
         $json = json_decode($res->getJSON(), true);

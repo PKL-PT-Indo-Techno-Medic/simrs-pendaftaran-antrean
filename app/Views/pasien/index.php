@@ -111,10 +111,6 @@
                         <input type="text" id="nama_lengkap" class="input" maxlength="150" required>
                     </div>
                     <div class="form-field">
-                        <label for="tempat_lahir">Tempat Lahir</label>
-                        <input type="text" id="tempat_lahir" class="input" maxlength="100">
-                    </div>
-                    <div class="form-field">
                         <label for="tgl_lahir">Tanggal Lahir</label>
                         <input type="date" id="tgl_lahir" class="input">
                     </div>
@@ -217,7 +213,7 @@ const table = SimrsAdmin.createServerTable({
                     <div style="font-size:12px;color:#64748b;">BPJS: ${esc(row.no_bpjs || '-')}</div>
                 </td>
                 <td>
-                    <div>${esc(row.tempat_lahir || '-')}, ${esc(row.tgl_lahir || '-')}</div>
+                    <div>Tgl Lahir: ${esc(row.tgl_lahir || '-')}</div>
                     <div style="font-size:12px;color:#64748b;">Gender: ${esc(row.jenis_kelamin)}</div>
                 </td>
                 <td>${esc(row.no_hp || '-')}</td>
@@ -320,7 +316,6 @@ window.editRow = (id) => {
     document.getElementById('nik').value = r.nik || '';
     document.getElementById('no_bpjs').value = r.no_bpjs || '';
     document.getElementById('nama_lengkap').value = r.nama_lengkap;
-    document.getElementById('tempat_lahir').value = r.tempat_lahir || '';
     document.getElementById('tgl_lahir').value = r.tgl_lahir || '';
     document.getElementById('jenis_kelamin').value = r.jenis_kelamin || 'U';
     document.getElementById('no_hp').value = r.no_hp || '';
@@ -347,7 +342,6 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         nik: document.getElementById('nik').value,
         no_bpjs: document.getElementById('no_bpjs').value,
         nama_lengkap: document.getElementById('nama_lengkap').value,
-        tempat_lahir: document.getElementById('tempat_lahir').value,
         tgl_lahir: document.getElementById('tgl_lahir').value,
         jenis_kelamin: document.getElementById('jenis_kelamin').value,
         no_hp: document.getElementById('no_hp').value,

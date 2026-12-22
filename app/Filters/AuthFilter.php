@@ -38,11 +38,25 @@ class AuthFilter implements FilterInterface
             return $this->unauthenticatedResponse($request, 'Akun tidak aktif atau telah dinonaktifkan.');
         }
 
+        $pasienId = ! empty($dbUser['pasien_id'])
+            ? (int) $dbUser['pasien_id']
+            : (! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null);
+        if ($pasienId === null && strtoupper((string) ($dbUser['kode_role'] ?? '')) === 'PASIEN') {
+            $pasienRow = model('PasienModel')
+                ->where('status_pasien', 'AKTIF')
+                ->groupStart()
+                    ->where('no_rm', $dbUser['username'])
+                    ->orWhere('LOWER(nama_lengkap)', strtolower((string) $dbUser['nama_lengkap']))
+                ->groupEnd()
+                ->first();
+            $pasienId = $pasienRow ? (int) $pasienRow['id'] : null;
+        }
+
         // Segarkan data role/nama dan last_activity
         $session->set('user', [
             'id'           => (int) $dbUser['id'],
             'role_id'      => (int) $dbUser['role_id'],
-            'pasien_id'    => ! empty($dbUser['pasien_id']) ? (int) $dbUser['pasien_id'] : null,
+            'pasien_id'    => $pasienId,
             'username'     => $dbUser['username'],
             'nama_lengkap' => $dbUser['nama_lengkap'],
             'kode_role'    => $dbUser['kode_role'],

@@ -13,8 +13,6 @@ class PasienModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
     protected $useTimestamps = false;
-    protected $createdField  = 'created_at';
-    protected $updatedField  = 'updated_at';
     protected $allowedFields = [
         'no_rm',
         'nik',
@@ -93,7 +91,7 @@ class PasienModel extends Model
         }
 
         $builder = $this->db->table('pasien')
-            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tgl_lahir, jenis_kelamin, no_hp, status_pasien, merged_to_id');
+            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tgl_lahir, jenis_kelamin, no_hp, alamat, status_pasien, merged_to_id');
 
         if (! $includeMerged) {
             $builder->where('status_pasien !=', 'MERGED');

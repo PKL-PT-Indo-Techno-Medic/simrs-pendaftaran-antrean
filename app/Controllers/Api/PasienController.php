@@ -105,8 +105,10 @@ class PasienController extends BaseAdminApiController
 
         $db->transCommit();
 
-        $saved                    = $model->find($id);
-        $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
+        $saved = $model->find($id);
+        if ($saved) {
+            $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
+        }
 
         return $this->jsonSuccess([
             'message' => 'Pasien baru berhasil didaftarkan dengan No. RM ' . $data['no_rm'] . '.',
@@ -169,8 +171,10 @@ class PasienController extends BaseAdminApiController
         }
 
         $model->update($id, $data);
-        $saved                    = $model->find($id);
-        $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
+        $saved = $model->find($id);
+        if ($saved) {
+            $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
+        }
 
         return $this->jsonSuccess([
             'message' => 'Data pasien berhasil diperbarui.',

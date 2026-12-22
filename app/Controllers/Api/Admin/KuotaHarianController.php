@@ -53,18 +53,18 @@ class KuotaHarianController extends BaseAdminApiController
     public function updateSlot(int $id): ResponseInterface
     {
         $raw            = $this->getPayload();
-        $statusSlot     = (string) ($raw['status_slot'] ?? '');
-        $kuotaJknMaks   = isset($raw['kuota_jkn_maks']) && is_numeric($raw['kuota_jkn_maks']) ? (int) $raw['kuota_jkn_maks'] : null;
-        $kuotaNonJknMax = isset($raw['kuota_non_jkn_maks']) && is_numeric($raw['kuota_non_jkn_maks']) ? (int) $raw['kuota_non_jkn_maks'] : null;
-        $catatan        = array_key_exists('catatan', $raw) ? (string) $raw['catatan'] : null;
+        $statusKuota    = (string) ($raw['status_kuota'] ?? $raw['status_slot'] ?? '');
+        $rawJknMaks     = $raw['kuota_maks_jkn'] ?? $raw['kuota_jkn_maks'] ?? null;
+        $rawNonJknMaks  = $raw['kuota_maks_non_jkn'] ?? $raw['kuota_non_jkn_maks'] ?? null;
+        $kuotaJknMaks   = is_numeric($rawJknMaks) ? (int) $rawJknMaks : null;
+        $kuotaNonJknMax = is_numeric($rawNonJknMaks) ? (int) $rawNonJknMaks : null;
 
         try {
             $updated = (new KuotaGeneratorService())->updateSlotControl(
                 $id,
-                $statusSlot,
+                $statusKuota,
                 $kuotaJknMaks,
-                $kuotaNonJknMax,
-                $catatan
+                $kuotaNonJknMax
             );
 
             return $this->jsonSuccess([

@@ -11,13 +11,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Service Auto-Generator Kuota Harian (H..H+30) & Kontrol Slot Admin.
- *
- * Catatan Arsitektur:
- * - Generator bersifat idempoten: slot yang sudah ada TIDAK pernah menimpa
- *   kuota_*_terpakai, nomor_urut_terakhir, ataupun status CUTI/TUTUP yang sudah diatur admin.
- * - Kontrol admin hanya boleh mengubah status_slot (BUKA/TUTUP/CUTI), catatan, serta
- *   kuota_maks (>= kuota_terpakai) tanpa pernah merusak kuota yang sudah terpakai.
+ * Service Auto-Generator Kuota Harian (H..H+30) & Kontrol Slot Admin (skema 17 tabel SKPL).
  */
 class KuotaGeneratorService
 {
@@ -59,26 +53,25 @@ class KuotaGeneratorService
 
         $byHari = [];
         foreach ($jadwals as $j) {
-            $byHari[(int) $j['hari_minggu']][] = $j;
+            $byHari[(int) $j['hari_ke']][] = $j;
         }
 
         $created = 0;
         $skipped = 0;
-        $now     = date('Y-m-d H:i:s');
 
         $period = new DatePeriod($start, new DateInterval('P1D'), $end->modify('+1 day'));
 
         $db->transBegin();
 
         foreach ($period as $dateObj) {
-            $hariMinggu = (int) $dateObj->format('N'); // 1=Senin .. 7=Minggu
-            $tglStr     = $dateObj->format('Y-m-d');
+            $hariKe = (int) $dateObj->format('N'); // 1=Senin .. 7=Minggu
+            $tglStr = $dateObj->format('Y-m-d');
 
-            if (empty($byHari[$hariMinggu])) {
+            if (empty($byHari[$hariKe])) {
                 continue;
             }
 
-            foreach ($byHari[$hariMinggu] as $jadwal) {
+            foreach ($byHari[$hariKe] as $jadwal) {
                 $exists = $db->table('kuota_harian')
                     ->select('id')
                     ->where('jadwal_dokter_id', (int) $jadwal['id'])
@@ -94,14 +87,12 @@ class KuotaGeneratorService
                 $db->table('kuota_harian')->insert([
                     'jadwal_dokter_id'       => (int) $jadwal['id'],
                     'tgl_periksa'            => $tglStr,
-                    'kuota_jkn_maks'         => (int) $jadwal['kuota_jkn'],
-                    'kuota_jkn_terpakai'     => 0,
-                    'kuota_non_jkn_maks'     => (int) $jadwal['kuota_non_jkn'],
-                    'kuota_non_jkn_terpakai' => 0,
+                    'kuota_maks_jkn'         => (int) $jadwal['kuota_default_jkn'],
+                    'kuota_terpakai_jkn'     => 0,
+                    'kuota_maks_non_jkn'     => (int) $jadwal['kuota_default_non_jkn'],
+                    'kuota_terpakai_non_jkn' => 0,
                     'nomor_urut_terakhir'    => 0,
-                    'status_slot'            => 'BUKA',
-                    'created_at'             => $now,
-                    'updated_at'             => $now,
+                    'status_kuota'           => 'BUKA',
                 ]);
                 $created++;
             }
@@ -123,20 +114,19 @@ class KuotaGeneratorService
     }
 
     /**
-     * Kontrol admin untuk mengubah status slot (BUKA/TUTUP/CUTI) dan kapasitas maksimum
+     * Kontrol admin untuk mengubah status kuota (BUKA/TUTUP/CUTI) dan kapasitas maksimum
      * tanpa merusak kuota yang sudah terpakai.
      *
      * @return array<string, mixed>
      */
     public function updateSlotControl(
         int $kuotaId,
-        string $statusSlot,
-        ?int $kuotaJknMaks = null,
-        ?int $kuotaNonJknMaks = null,
-        ?string $catatan = null
+        string $statusKuota,
+        ?int $kuotaMaksJkn = null,
+        ?int $kuotaMaksNonJkn = null
     ): array {
-        $statusSlot = strtoupper(trim($statusSlot));
-        if (! in_array($statusSlot, ['BUKA', 'TUTUP', 'CUTI'], true)) {
+        $statusKuota = strtoupper(trim($statusKuota));
+        if (! in_array($statusKuota, ['BUKA', 'TUTUP', 'CUTI'], true)) {
             throw new InvalidArgumentException('Status slot harus BUKA, TUTUP, atau CUTI.');
         }
 
@@ -146,11 +136,11 @@ class KuotaGeneratorService
             throw new RuntimeException('Slot kuota harian tidak ditemukan.', 404);
         }
 
-        $jknTerpakai    = (int) $existing['kuota_jkn_terpakai'];
-        $nonJknTerpakai = (int) $existing['kuota_non_jkn_terpakai'];
+        $jknTerpakai    = (int) $existing['kuota_terpakai_jkn'];
+        $nonJknTerpakai = (int) $existing['kuota_terpakai_non_jkn'];
 
-        $newJknMaks    = $kuotaJknMaks !== null ? $kuotaJknMaks : (int) $existing['kuota_jkn_maks'];
-        $newNonJknMaks = $kuotaNonJknMaks !== null ? $kuotaNonJknMaks : (int) $existing['kuota_non_jkn_maks'];
+        $newJknMaks    = $kuotaMaksJkn !== null ? $kuotaMaksJkn : (int) $existing['kuota_maks_jkn'];
+        $newNonJknMaks = $kuotaMaksNonJkn !== null ? $kuotaMaksNonJkn : (int) $existing['kuota_maks_non_jkn'];
 
         if ($newJknMaks < $jknTerpakai) {
             throw new InvalidArgumentException("Kuota JKN maksimal ({$newJknMaks}) tidak boleh kurang dari kuota yang sudah terpakai ({$jknTerpakai}).");
@@ -160,12 +150,18 @@ class KuotaGeneratorService
         }
 
         $model->update($kuotaId, [
-            'status_slot'        => $statusSlot,
-            'kuota_jkn_maks'     => $newJknMaks,
-            'kuota_non_jkn_maks' => $newNonJknMaks,
-            'catatan'            => $catatan !== null ? (trim($catatan) ?: null) : $existing['catatan'],
+            'status_kuota'       => $statusKuota,
+            'kuota_maks_jkn'     => $newJknMaks,
+            'kuota_maks_non_jkn' => $newNonJknMaks,
         ]);
 
-        return $model->find($kuotaId);
+        $updated = $model->find($kuotaId);
+        $updated['status_slot']        = $updated['status_kuota'];
+        $updated['kuota_jkn_maks']     = $updated['kuota_maks_jkn'];
+        $updated['kuota_jkn_terpakai'] = $updated['kuota_terpakai_jkn'];
+        $updated['kuota_non_jkn_maks'] = $updated['kuota_maks_non_jkn'];
+        $updated['kuota_non_jkn_terpakai'] = $updated['kuota_terpakai_non_jkn'];
+
+        return $updated;
     }
 }

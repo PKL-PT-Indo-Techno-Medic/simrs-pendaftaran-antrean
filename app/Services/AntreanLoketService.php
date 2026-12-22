@@ -47,17 +47,17 @@ class AntreanLoketService
      */
     public function ambilTiket(int|string $zonaLayanan, string $jenisAntrean, ?string $catatanEskalasi = null): array
     {
-        $zona    = $this->normalizeZona($zonaLayanan);
-        $zonaNo  = ($zona === 'ZONA_2') ? 2 : 1;
+        $zona     = $this->normalizeZona($zonaLayanan);
+        $zonaNo   = ($zona === 'ZONA_2') ? 2 : 1;
         $rawJenis = strtoupper(trim($jenisAntrean));
 
         if (! isset(self::JENIS_MAP[$rawJenis])) {
             throw new InvalidArgumentException('Jenis antrean tidak valid. Gunakan: BARU, ESKALASI, UMUM, atau PRIORITAS.');
         }
 
-        $jenis      = self::JENIS_MAP[$rawJenis]['jenis'];
-        $tipeLoket  = self::JENIS_MAP[$rawJenis]['tipe_loket'];
-        $prefix     = self::JENIS_MAP[$rawJenis]['prefix'];
+        $jenis     = self::JENIS_MAP[$rawJenis]['jenis'];
+        $tipeLoket = self::JENIS_MAP[$rawJenis]['tipe_loket'];
+        $prefix    = self::JENIS_MAP[$rawJenis]['prefix'];
 
         $db      = Database::connect();
         $tz      = new DateTimeZone('Asia/Jakarta');
@@ -146,8 +146,8 @@ class AntreanLoketService
         }
 
         // Hook Task ID 1 memakai waktu_ambil sebagai sumber resmi (tanpa insert ke antrol_task_logs sebelum registrasi_id ada).
-        $ticket   = $this->enrichTicket($row, $loket, $zona, $task1Ms, null, 'QUEUED_FOR_CORE', 'PENDING');
-        $taskHook = $this->bridge->emitAntrolTaskHook(1, $ticket);
+        $ticket                 = $this->enrichTicket($row, $loket, $zona, $task1Ms, null, 'QUEUED_FOR_CORE', 'PENDING');
+        $taskHook               = $this->bridge->emitAntrolTaskHook(1, $ticket);
         $ticket['task1_status'] = $taskHook['status'];
 
         return [
@@ -255,10 +255,10 @@ class AntreanLoketService
             throw $e;
         }
 
-        $ambilMs   = $this->toEpochMs((string) $updatedRow['waktu_ambil'], $tz);
-        $panggilMs = max((int) round(microtime(true) * 1000), $ambilMs + 1);
-        $ticket    = $this->enrichTicket($updatedRow, $loket, (string) ($loket['zona_layanan'] ?? 'ZONA_1'), $ambilMs, $panggilMs, 'QUEUED_FOR_CORE', 'QUEUED_FOR_CORE');
-        $taskHook  = $this->bridge->emitAntrolTaskHook(2, $ticket);
+        $ambilMs                = $this->toEpochMs((string) $updatedRow['waktu_ambil'], $tz);
+        $panggilMs              = max((int) round(microtime(true) * 1000), $ambilMs + 1);
+        $ticket                 = $this->enrichTicket($updatedRow, $loket, (string) ($loket['zona_layanan'] ?? 'ZONA_1'), $ambilMs, $panggilMs, 'QUEUED_FOR_CORE', 'QUEUED_FOR_CORE');
+        $taskHook               = $this->bridge->emitAntrolTaskHook(2, $ticket);
         $ticket['task2_status'] = $taskHook['status'];
 
         return [

@@ -185,8 +185,9 @@ class AntreanLoketController extends BaseAdminApiController
             return $this->jsonError('Validasi form eskalasi loket gagal.', 422, $validation->getErrors());
         }
 
-        $ticket = (new AntreanLoketModel())->find((int) $raw['antrean_loket_id']);
-        if (! $ticket || ($ticket['status_panggil'] ?? '') !== 'DIPANGGIL') {
+        $ticket       = (new AntreanLoketModel())->find((int) $raw['antrean_loket_id']);
+        $ticketStatus = (string) ($ticket['status_panggil'] ?? $ticket['status_antrean'] ?? '');
+        if (! $ticket || $ticketStatus !== 'DIPANGGIL') {
             return $this->jsonError('Tiket antrean loket harus berstatus DIPANGGIL sebelum ditautkan ke registrasi.', 422);
         }
 
@@ -220,7 +221,7 @@ class AntreanLoketController extends BaseAdminApiController
             'petugas_id'       => (int) ($user['id'] ?? 0),
         ];
 
-        $result = (new CoreBridgeClient())->forwardLoketEscalationRegistration($payload);
+        $result = Services::coreBridge()->forwardLoketEscalationRegistration($payload);
         if (! $result['ok']) {
             return $this->jsonError($result['message'], $result['http_status'], $result['data'] ?? []);
         }

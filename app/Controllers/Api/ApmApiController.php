@@ -14,10 +14,21 @@ class ApmApiController extends BaseAdminApiController
     public function lookup(): ResponseInterface
     {
         $raw      = $this->getPayload();
-        $scanCode = trim((string) ($raw['scan_code'] ?? ''));
+        $scanCode = trim((string) (
+            $raw['scan_code']
+            ?? $raw['keyword']
+            ?? $raw['kode_booking']
+            ?? $raw['identifier']
+            ?? $raw['no_bpjs']
+            ?? $raw['q']
+            ?? $this->request->getGet('scan_code')
+            ?? $this->request->getGet('keyword')
+            ?? $this->request->getGet('q')
+            ?? ''
+        ));
 
         if ($scanCode === '') {
-            return $this->jsonError('Silakan pindai QR Kode Booking atau ketik Nomor BPJS Anda.', 422);
+            return $this->jsonError('Silakan pindai QR Kode Booking atau ketik Nomor BPJS/NIK/No. RM Anda.', 422);
         }
 
         $res = Services::coreBridge()->lookupApmReservation($scanCode);
@@ -44,7 +55,7 @@ class ApmApiController extends BaseAdminApiController
             return $this->jsonError('Kode booking wajib disertakan untuk proses check-in.', 422);
         }
 
-        $res        = Services::coreBridge()->forwardApmCheckIn($kodeBooking);
+        $res        = Services::coreBridge()->forwardApmCheckIn($kodeBooking, $raw);
         $httpStatus = (int) $res['http_status'];
 
         $fallbackAction = match ($httpStatus) {

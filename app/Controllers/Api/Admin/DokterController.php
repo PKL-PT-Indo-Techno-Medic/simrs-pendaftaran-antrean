@@ -32,10 +32,10 @@ class DokterController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_dokter'         => 'required|max_length[20]|alpha_dash|is_unique[dokter.kode_dokter]',
+            'kode_dokter_rs'      => 'required|max_length[20]|alpha_dash|is_unique[dokter.kode_dokter_rs]',
             'nama_dokter'         => 'required|max_length[150]',
-            'spesialisasi'        => 'permit_empty|max_length[100]',
-            'kode_bpjs_hfis'      => 'permit_empty|max_length[30]',
+            'spesialisasi'        => 'required|max_length[100]',
+            'kode_dokter_bpjs'    => 'permit_empty|max_length[30]',
             'ihs_practitioner_id' => 'permit_empty|max_length[64]',
             'no_sip'              => 'permit_empty|max_length[80]',
         ]);
@@ -44,16 +44,12 @@ class DokterController extends BaseAdminApiController
             return $this->jsonError('Validasi dokter gagal.', 422, $validation->getErrors());
         }
 
-        if ($data['poliklinik_id'] !== null && ! (new PoliklinikModel())->find($data['poliklinik_id'])) {
-            return $this->jsonError('Poliklinik yang dipilih tidak ditemukan.', 422, ['poliklinik_id' => 'Poliklinik tidak valid.']);
-        }
-
         $model = new DokterModel();
         $id    = $model->insert($data, true);
 
         return $this->jsonSuccess([
             'message' => 'Dokter berhasil ditambahkan.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ], 201);
     }
 
@@ -69,10 +65,10 @@ class DokterController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_dokter'         => "required|max_length[20]|alpha_dash|is_unique[dokter.kode_dokter,id,{$id}]",
+            'kode_dokter_rs'      => "required|max_length[20]|alpha_dash|is_unique[dokter.kode_dokter_rs,id,{$id}]",
             'nama_dokter'         => 'required|max_length[150]',
-            'spesialisasi'        => 'permit_empty|max_length[100]',
-            'kode_bpjs_hfis'      => 'permit_empty|max_length[30]',
+            'spesialisasi'        => 'required|max_length[100]',
+            'kode_dokter_bpjs'    => 'permit_empty|max_length[30]',
             'ihs_practitioner_id' => 'permit_empty|max_length[64]',
             'no_sip'              => 'permit_empty|max_length[80]',
         ]);
@@ -81,15 +77,11 @@ class DokterController extends BaseAdminApiController
             return $this->jsonError('Validasi dokter gagal.', 422, $validation->getErrors());
         }
 
-        if ($data['poliklinik_id'] !== null && ! (new PoliklinikModel())->find($data['poliklinik_id'])) {
-            return $this->jsonError('Poliklinik yang dipilih tidak ditemukan.', 422, ['poliklinik_id' => 'Poliklinik tidak valid.']);
-        }
-
         $model->update($id, $data);
 
         return $this->jsonSuccess([
             'message' => 'Dokter berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ]);
     }
 
@@ -111,24 +103,41 @@ class DokterController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Status dokter berhasil diubah.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ]);
     }
 
     private function normalizeInput(array $raw, ?array $existing = null): array
     {
-        $poliId = $raw['poliklinik_id'] ?? ($existing['poliklinik_id'] ?? null);
-        $poliId = ($poliId !== null && $poliId !== '' && is_numeric($poliId)) ? (int) $poliId : null;
+        $kodeRs   = $raw['kode_dokter_rs'] ?? $raw['kode_dokter'] ?? $existing['kode_dokter_rs'] ?? '';
+        $kodeBpjs = $raw['kode_dokter_bpjs'] ?? $raw['kode_bpjs_hfis'] ?? $existing['kode_dokter_bpjs'] ?? '';
 
         return [
-            'kode_dokter'         => strtoupper(trim((string) ($raw['kode_dokter'] ?? $existing['kode_dokter'] ?? ''))),
-            'nama_dokter'         => trim((string) ($raw['nama_dokter'] ?? $existing['nama_dokter'] ?? '')),
-            'spesialisasi'        => trim((string) ($raw['spesialisasi'] ?? $existing['spesialisasi'] ?? '')) ?: null,
-            'poliklinik_id'       => $poliId,
-            'kode_bpjs_hfis'      => trim((string) ($raw['kode_bpjs_hfis'] ?? $existing['kode_bpjs_hfis'] ?? '')) ?: null,
+            'kode_dokter_rs'      => strtoupper(trim((string) $kodeRs)),
+            'kode_dokter_bpjs'    => trim((string) $kodeBpjs) ?: null,
             'ihs_practitioner_id' => trim((string) ($raw['ihs_practitioner_id'] ?? $existing['ihs_practitioner_id'] ?? '')) ?: null,
+            'nama_dokter'         => trim((string) ($raw['nama_dokter'] ?? $existing['nama_dokter'] ?? '')),
+            'spesialisasi'        => trim((string) ($raw['spesialisasi'] ?? $existing['spesialisasi'] ?? '')),
             'no_sip'              => trim((string) ($raw['no_sip'] ?? $existing['no_sip'] ?? '')) ?: null,
             'status_aktif'        => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     *
+     * @return array<string, mixed>|null
+     */
+    private function withAliases(?array $row): ?array
+    {
+        if (! $row) {
+            return $row;
+        }
+
+        $row['kode_dokter']    = $row['kode_dokter_rs'] ?? null;
+        $row['kode_bpjs_hfis'] = $row['kode_dokter_bpjs'] ?? null;
+        $row['status_aktif']   = $this->toBool($row['status_aktif'] ?? true);
+
+        return $row;
     }
 }

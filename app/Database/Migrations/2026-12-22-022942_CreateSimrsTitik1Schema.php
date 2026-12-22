@@ -286,7 +286,37 @@ CREATE INDEX idx_pasien_nama ON pasien (nama_lengkap);
 CREATE INDEX idx_audit_tabel_record ON audit_logs (nama_tabel, record_id, created_at);
 SQL;
 
+        if ($this->db->DBDriver === 'SQLite3') {
+            $sqliteSql = str_replace(
+                ['BIGSERIAL PRIMARY KEY', 'JSONB'],
+                ['INTEGER PRIMARY KEY AUTOINCREMENT', 'TEXT'],
+                $sql
+            );
+            $sqliteSql = preg_replace('/^\s*--.*$/m', '', $sqliteSql) ?? $sqliteSql;
+
+            $prefix = $this->db->DBPrefix;
+            if ($prefix !== '') {
+                $tablesRegex = 'roles|users|audit_logs|system_configs|pasien|poliklinik|dokter|penjamin|loket_admisi|jadwal_dokter|kuota_harian|antrean_loket|registrasi_antrean|rujukan_bpjs|sep_bpjs|antrol_task_logs|bridging_logs';
+                $sqliteSql   = preg_replace(
+                    '/\b(CREATE TABLE|REFERENCES|ON)\s+(' . $tablesRegex . ')\b/',
+                    '$1 ' . $prefix . '$2',
+                    $sqliteSql
+                ) ?? $sqliteSql;
+            }
+
+            foreach (explode(';', $sqliteSql) as $stmt) {
+                $stmt = trim($stmt);
+                if ($stmt !== '') {
+                    $this->db->query($stmt);
+                }
+            }
+            $this->db->resetDataCache();
+
+            return;
+        }
+
         $this->db->query($sql);
+        $this->db->resetDataCache();
     }
 
     public function down()
@@ -311,8 +341,10 @@ SQL;
             'roles',
         ];
 
+        $prefix = $this->db->DBDriver === 'SQLite3' ? $this->db->DBPrefix : '';
+        $suffix = $this->db->DBDriver === 'SQLite3' ? '' : ' CASCADE';
         foreach ($tables as $table) {
-            $this->db->query("DROP TABLE IF EXISTS {$table} CASCADE");
+            $this->db->query("DROP TABLE IF EXISTS {$prefix}{$table}{$suffix}");
         }
     }
 }

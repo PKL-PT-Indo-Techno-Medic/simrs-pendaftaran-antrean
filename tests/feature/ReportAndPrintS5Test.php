@@ -37,14 +37,14 @@ final class ReportAndPrintS5Test extends CIUnitTestCase
             ->get('/api/laporan/kunjungan');
         $kunjRes->assertStatus(200);
         $kunjJson = json_decode($kunjRes->getJSON(), true);
-        $this->assertFalse($kunjJson['table_ready']);
+        $this->assertTrue($kunjJson['table_ready']);
         $this->assertSame([], $kunjJson['data']);
 
         $auditRes = $this->withSession($adminSession)
             ->withHeaders(['Accept' => 'application/json'])
             ->get('/api/admin/monitoring/audit-logs');
         $auditRes->assertStatus(200);
-        $this->assertFalse(json_decode($auditRes->getJSON(), true)['table_ready']);
+        $this->assertTrue(json_decode($auditRes->getJSON(), true)['table_ready']);
     }
 
     public function testLaporanTaskComplianceRekapExportPrintAndMonitoringWithDev1Schema(): void
@@ -161,65 +161,10 @@ final class ReportAndPrintS5Test extends CIUnitTestCase
 
     private function createAndSeedDev1TablesInTestDb(): void
     {
-        $p = $this->db->DBPrefix;
-
-        $this->db->query("CREATE TABLE {$p}registrasi_antrean (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            pasien_id INTEGER NOT NULL,
-            jadwal_dokter_id INTEGER NOT NULL,
-            penjamin_id INTEGER NOT NULL,
-            kode_booking VARCHAR(30) NOT NULL,
-            no_rawat VARCHAR(30) NOT NULL,
-            tgl_periksa DATE NOT NULL,
-            nomor_antrean INTEGER NOT NULL,
-            kanal_daftar VARCHAR(20) NOT NULL,
-            status_antrean VARCHAR(30) NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )");
-
-        $this->db->query("CREATE TABLE {$p}sep_bpjs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            registrasi_id INTEGER NOT NULL,
-            no_sep VARCHAR(40) NOT NULL,
-            payload_response_raw TEXT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )");
-
-        $this->db->query("CREATE TABLE {$p}antrol_task_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            registrasi_id INTEGER NOT NULL,
-            task_id INTEGER NOT NULL,
-            waktu_ms BIGINT NOT NULL,
-            status_kirim VARCHAR(20) NOT NULL
-        )");
-
-        $this->db->query("CREATE TABLE {$p}bridging_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            service_name VARCHAR(30) NOT NULL,
-            endpoint VARCHAR(150) NOT NULL,
-            kode_booking VARCHAR(30) NULL,
-            status_retry VARCHAR(20) NOT NULL,
-            retry_count INTEGER DEFAULT 0,
-            error_message TEXT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )");
-
-        $this->db->query("CREATE TABLE {$p}audit_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NULL,
-            aksi VARCHAR(30) NOT NULL,
-            nama_tabel VARCHAR(60) NOT NULL,
-            record_id BIGINT NULL,
-            data_lama TEXT NULL,
-            data_baru TEXT NULL,
-            ip_address VARCHAR(45) NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )");
-
         $this->db->resetDataCache();
 
         $pasien   = $this->db->table('pasien')->where('no_rm', 'RM-202612-0001')->get()->getRowArray();
-        $jadwal   = $this->db->table('jadwal_dokter')->limit(1)->get()->getRowArray();
+        $kuota    = $this->db->table('kuota_harian')->limit(1)->get()->getRowArray();
         $penjamin = $this->db->table('penjamin')->where('kode_penjamin', 'BPJS')->get()->getRowArray();
         $admin    = $this->db->table('users')->where('username', 'admin')->get()->getRowArray();
 
@@ -227,22 +172,28 @@ final class ReportAndPrintS5Test extends CIUnitTestCase
         $this->db->table('pasien')->where('id', (int) $pasien['id'])->update(['nama_lengkap' => '=SitiFormulaTest']);
 
         $this->db->table('registrasi_antrean')->insert([
-            'pasien_id'        => (int) $pasien['id'],
-            'jadwal_dokter_id' => (int) $jadwal['id'],
-            'penjamin_id'      => (int) $penjamin['id'],
-            'kode_booking'     => 'BK-20261222-0001',
-            'no_rawat'         => '2026/12/22/000001',
-            'tgl_periksa'      => date('Y-m-d'),
-            'nomor_antrean'    => 1,
-            'kanal_daftar'     => 'EPASIEN',
-            'status_antrean'   => 'CHECKED_IN',
-            'created_at'       => date('Y-m-d H:i:s'),
+            'pasien_id'          => (int) $pasien['id'],
+            'kuota_harian_id'    => (int) $kuota['id'],
+            'penjamin_id'        => (int) $penjamin['id'],
+            'kode_booking'       => 'BK-20261222-0001',
+            'no_rawat'           => '2026/12/22/000001',
+            'kanal_daftar'       => 'EPASIEN',
+            'jenis_kunjungan'    => 1,
+            'nomor_antrean_poli' => 'MAT-001',
+            'estimasi_dilayani'  => date('Y-m-d 08:00:00'),
+            'status_antrean'     => 'CHECKED_IN',
+            'created_at'         => date('Y-m-d H:i:s'),
         ]);
         $regId = (int) $this->db->insertID();
 
         $this->db->table('sep_bpjs')->insert([
             'registrasi_id'        => $regId,
             'no_sep'               => '0123R0011226V000001',
+            'kode_diagnosa_awal'   => 'H52.1',
+            'kelas_hak'            => '3',
+            'status_biometrik'     => 'VALID',
+            'status_sep'           => 'AKTIF',
+            'tgl_terbit'           => date('Y-m-d H:i:s'),
             'payload_response_raw' => json_encode([
                 'response' => [
                     'sep' => [
@@ -273,12 +224,13 @@ final class ReportAndPrintS5Test extends CIUnitTestCase
         ]);
 
         $this->db->table('bridging_logs')->insert([
-            'service_name'  => 'VCLAIM',
+            'registrasi_id' => $regId,
+            'layanan'       => 'VCLAIM',
             'endpoint'      => '/SEP/2.0/insert',
-            'kode_booking'  => 'BK-20261222-0001',
+            'http_status'   => 504,
+            'durasi_ms'     => 10200,
             'status_retry'  => 'PENDING',
-            'retry_count'   => 1,
-            'error_message' => 'HTTP 504 Timeout ke server BPJS (NIK 340201******0001)',
+            'pesan_error'   => 'HTTP 504 Timeout ke server BPJS (NIK 340201******0001)',
             'created_at'    => date('Y-m-d H:i:s'),
         ]);
 

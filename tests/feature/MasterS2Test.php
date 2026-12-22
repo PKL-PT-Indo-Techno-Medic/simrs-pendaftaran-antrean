@@ -64,10 +64,11 @@ final class MasterS2Test extends CIUnitTestCase
     {
         $adminSession = $this->sessionFor('admin');
 
-        $dokter = $this->db->table('dokter')->where('kode_dokter', 'DR-MAT-01')->get()->getRowArray();
-        $poli2  = $this->db->table('poliklinik')->where('kode_poli', 'THT')->get()->getRowArray();
+        $dokter = $this->db->table('dokter')->where('kode_dokter_rs', 'DR-MAT-01')->get()->getRowArray();
+        $poli1  = $this->db->table('poliklinik')->where('kode_poli_rs', 'MAT')->get()->getRowArray();
+        $poli2  = $this->db->table('poliklinik')->where('kode_poli_rs', 'THT')->get()->getRowArray();
 
-        // DR-MAT-01 sudah praktik Senin (hari_minggu=1) pukul 08:00-12:00.
+        // DR-MAT-01 sudah praktik Senin (hari_ke=1) pukul 08:00-12:00.
         // Menambah jam 11:00-14:00 di hari Senin untuk dokter yang sama harus ditolak 409.
         $conflictRes = $this->withSession($adminSession)
             ->withHeaders($this->jsonHeaders())
@@ -91,7 +92,7 @@ final class MasterS2Test extends CIUnitTestCase
             ->withBodyFormat('json')
             ->post('/api/admin/jadwal-dokter', [
                 'dokter_id'         => (int) $dokter['id'],
-                'poliklinik_id'     => (int) $dokter['poliklinik_id'],
+                'poliklinik_id'     => (int) $poli1['id'],
                 'hari_minggu'       => 1,
                 'sesi'              => 'SORE',
                 'jam_mulai'         => '15:00',
@@ -113,7 +114,7 @@ final class MasterS2Test extends CIUnitTestCase
         // Simulasikan ada 3 pasien JKN yang sudah mendaftar pada slot ini
         $this->db->table('kuota_harian')
             ->where('id', (int) $slot['id'])
-            ->update(['kuota_jkn_terpakai' => 3]);
+            ->update(['kuota_terpakai_jkn' => 3]);
 
         // Kontrol admin: ubah status ke CUTI dengan batas maks < terpakai (2 < 3) -> ditolak 422
         $badSlotRes = $this->withSession($adminSession)
@@ -150,8 +151,8 @@ final class MasterS2Test extends CIUnitTestCase
         $this->assertGreaterThan(0, $genJson['data']['skipped']);
 
         $reloaded = $this->db->table('kuota_harian')->where('id', (int) $slot['id'])->get()->getRowArray();
-        $this->assertSame('CUTI', $reloaded['status_slot']);
-        $this->assertSame(3, (int) $reloaded['kuota_jkn_terpakai']);
+        $this->assertSame('CUTI', $reloaded['status_kuota']);
+        $this->assertSame(3, (int) $reloaded['kuota_terpakai_jkn']);
     }
 
     private function sessionFor(string $username): array

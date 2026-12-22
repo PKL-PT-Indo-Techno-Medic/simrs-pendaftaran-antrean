@@ -26,8 +26,8 @@ class CoreBridgeClient
     public function emitAntrolTaskHook(int $taskId, array $ticket): array
     {
         $waktuMs = $taskId === 1
-            ? (int) ($ticket['waktu_ambil_ms'] ?? round(microtime(true) * 1000))
-            : (int) ($ticket['waktu_panggil_ms'] ?? round(microtime(true) * 1000));
+            ? (int) ($ticket['waktu_ambil_ms'] ?? (strtotime((string) ($ticket['waktu_ambil'] ?? 'now')) * 1000))
+            : (int) ($ticket['waktu_panggil_ms'] ?? (strtotime((string) ($ticket['waktu_panggil'] ?? 'now')) * 1000));
 
         $rawZona = strtoupper(trim((string) ($ticket['zona_layanan'] ?? '1')));
         $zonaInt = str_contains($rawZona, '2') ? 2 : 1;
@@ -37,7 +37,7 @@ class CoreBridgeClient
             'antrean_loket_id' => (int) $ticket['id'],
             'kode_tiket'       => (string) ($ticket['kode_tiket'] ?? $ticket['nomor_antrean_loket'] ?? ''),
             'zona_layanan'     => $zonaInt,
-            'jenis_antrean'    => (string) $ticket['jenis_antrean'],
+            'jenis_antrean'    => (string) ($ticket['jenis_antrean'] ?? ''),
             'waktu_ms'         => $waktuMs,
         ];
 

@@ -28,7 +28,7 @@ class JadwalDokterController extends BaseAdminApiController
         $model    = new JadwalDokterModel();
         $conflict = $model->findScheduleConflict(
             $data['dokter_id'],
-            $data['hari_minggu'],
+            $data['hari_ke'],
             $data['jam_mulai'],
             $data['jam_selesai']
         );
@@ -70,7 +70,7 @@ class JadwalDokterController extends BaseAdminApiController
         if ($data['status_aktif']) {
             $conflict = $model->findScheduleConflict(
                 $data['dokter_id'],
-                $data['hari_minggu'],
+                $data['hari_ke'],
                 $data['jam_mulai'],
                 $data['jam_selesai'],
                 $id
@@ -109,7 +109,7 @@ class JadwalDokterController extends BaseAdminApiController
         if ($newStatus) {
             $conflict = $model->findScheduleConflict(
                 (int) $existing['dokter_id'],
-                (int) $existing['hari_minggu'],
+                (int) ($existing['hari_ke'] ?? $existing['hari_minggu'] ?? 1),
                 (string) $existing['jam_mulai'],
                 (string) $existing['jam_selesai'],
                 $id
@@ -138,16 +138,16 @@ class JadwalDokterController extends BaseAdminApiController
     private function normalizeInput(array $raw, ?array $existing = null): array
     {
         return [
-            'dokter_id'         => (int) ($raw['dokter_id'] ?? $existing['dokter_id'] ?? 0),
-            'poliklinik_id'     => (int) ($raw['poliklinik_id'] ?? $existing['poliklinik_id'] ?? 0),
-            'hari_minggu'       => (int) ($raw['hari_minggu'] ?? $existing['hari_minggu'] ?? 1),
-            'sesi'              => strtoupper(trim((string) ($raw['sesi'] ?? $existing['sesi'] ?? 'PAGI'))),
-            'jam_mulai'         => $this->normalizeTime((string) ($raw['jam_mulai'] ?? $existing['jam_mulai'] ?? '')),
-            'jam_selesai'       => $this->normalizeTime((string) ($raw['jam_selesai'] ?? $existing['jam_selesai'] ?? '')),
-            'kuota_jkn'         => (int) ($raw['kuota_jkn'] ?? $existing['kuota_jkn'] ?? 20),
-            'kuota_non_jkn'     => (int) ($raw['kuota_non_jkn'] ?? $existing['kuota_non_jkn'] ?? 10),
-            'batas_tutup_menit' => (int) ($raw['batas_tutup_menit'] ?? $existing['batas_tutup_menit'] ?? 60),
-            'status_aktif'      => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
+            'dokter_id'             => (int) ($raw['dokter_id'] ?? $existing['dokter_id'] ?? 0),
+            'poliklinik_id'         => (int) ($raw['poliklinik_id'] ?? $existing['poliklinik_id'] ?? 0),
+            'hari_ke'               => (int) ($raw['hari_ke'] ?? $raw['hari_minggu'] ?? $existing['hari_ke'] ?? 1),
+            'sesi'                  => strtoupper(trim((string) ($raw['sesi'] ?? $existing['sesi'] ?? 'PAGI'))),
+            'jam_mulai'             => $this->normalizeTime((string) ($raw['jam_mulai'] ?? $existing['jam_mulai'] ?? '')),
+            'jam_selesai'           => $this->normalizeTime((string) ($raw['jam_selesai'] ?? $existing['jam_selesai'] ?? '')),
+            'kuota_default_jkn'     => (int) ($raw['kuota_default_jkn'] ?? $raw['kuota_jkn'] ?? $existing['kuota_default_jkn'] ?? 20),
+            'kuota_default_non_jkn' => (int) ($raw['kuota_default_non_jkn'] ?? $raw['kuota_non_jkn'] ?? $existing['kuota_default_non_jkn'] ?? 10),
+            'batas_tutup_menit'     => (int) ($raw['batas_tutup_menit'] ?? $existing['batas_tutup_menit'] ?? 60),
+            'status_aktif'          => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
         ];
     }
 
@@ -165,15 +165,15 @@ class JadwalDokterController extends BaseAdminApiController
     {
         $validation = Services::validation();
         $validation->setRules([
-            'dokter_id'         => 'required|integer|greater_than[0]',
-            'poliklinik_id'     => 'required|integer|greater_than[0]',
-            'hari_minggu'       => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[7]',
-            'sesi'              => 'required|in_list[PAGI,SORE]',
-            'jam_mulai'         => 'required|regex_match[/^\d{2}:\d{2}:\d{2}$/]',
-            'jam_selesai'       => 'required|regex_match[/^\d{2}:\d{2}:\d{2}$/]',
-            'kuota_jkn'         => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[500]',
-            'kuota_non_jkn'     => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[500]',
-            'batas_tutup_menit' => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[240]',
+            'dokter_id'             => 'required|integer|greater_than[0]',
+            'poliklinik_id'         => 'required|integer|greater_than[0]',
+            'hari_ke'               => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[7]',
+            'sesi'                  => 'required|in_list[PAGI,SIANG,SORE]',
+            'jam_mulai'             => 'required|regex_match[/^\d{2}:\d{2}:\d{2}$/]',
+            'jam_selesai'           => 'required|regex_match[/^\d{2}:\d{2}:\d{2}$/]',
+            'kuota_default_jkn'     => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[500]',
+            'kuota_default_non_jkn' => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[500]',
+            'batas_tutup_menit'     => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[240]',
         ]);
 
         if (! $validation->run($data)) {

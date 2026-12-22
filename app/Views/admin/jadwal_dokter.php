@@ -1,7 +1,14 @@
+<?php
+/**
+ * @var \CodeIgniter\View\View $this
+ * @var list<array<string, mixed>> $poliOptions
+ * @var list<array<string, mixed>> $dokterOptions
+ */
+?>
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card card-panel">
+<div class="card card-panel" id="jadwalPanel" data-api-url="<?= esc(base_url('api/admin/jadwal-dokter'), 'attr') ?>">
     <div class="card-header-blue">
         <span>Tabel Jadwal Dokter</span>
         <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" id="btnAdd">+ Tambah Jadwal Dokter</button>
@@ -29,6 +36,7 @@
             <select id="filterSesi" class="select">
                 <option value="">Semua Sesi</option>
                 <option value="PAGI">Klinik Pagi</option>
+                <option value="SIANG">Klinik Siang</option>
                 <option value="SORE">Klinik Sore</option>
             </select>
             <select id="filterStatus" class="select">
@@ -91,7 +99,12 @@
                         <select id="poliklinik_id" class="select" required>
                             <option value="">-- Pilih Poliklinik --</option>
                             <?php foreach ($poliOptions as $p): ?>
-                                <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (Zona <?= esc((string) $p['zona_layanan']) ?>)</option>
+                                <?php
+                                $zonaLabel = str_starts_with(strtoupper((string) $p['zona_layanan']), 'ZONA_')
+                                    ? 'Zona ' . substr((string) $p['zona_layanan'], 5)
+                                    : 'Zona ' . $p['zona_layanan'];
+                                ?>
+                                <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (<?= esc($zonaLabel) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -111,6 +124,7 @@
                         <label for="sesi">Sesi Klinik *</label>
                         <select id="sesi" class="select" required>
                             <option value="PAGI">Klinik Pagi</option>
+                            <option value="SIANG">Klinik Siang</option>
                             <option value="SORE">Klinik Sore</option>
                         </select>
                     </div>
@@ -155,10 +169,17 @@
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
+const API_URL = document.getElementById('jadwalPanel')?.dataset.apiUrl || '/api/admin/jadwal-dokter';
 const hariNames = { 1: 'Senin', 2: 'Selasa', 3: 'Rabu', 4: 'Kamis', 5: 'Jumat', 6: 'Sabtu', 7: 'Minggu' };
 
+function formatZona(val) {
+    const s = String(val ?? '').trim();
+    if (!s) return '-';
+    return s.toUpperCase().startsWith('ZONA_') ? `Zona ${s.slice(5)}` : `Zona ${s}`;
+}
+
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/jadwal-dokter') ?>',
+    endpoint: API_URL,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -170,16 +191,20 @@ const table = SimrsAdmin.createServerTable({
     colCount: 8,
     renderRow: (row) => {
         rowStore.set(Number(row.id), row);
+        const hari = Number(row.hari_ke ?? row.hari_minggu);
+        const kuotaJkn = row.kuota_default_jkn ?? row.kuota_jkn ?? 0;
+        const kuotaNonJkn = row.kuota_default_non_jkn ?? row.kuota_non_jkn ?? 0;
+        const sesiBadge = row.sesi === 'PAGI' ? 'badge-info' : (row.sesi === 'SIANG' ? 'badge-success' : 'badge-warning');
         return `
             <tr>
-                <td><strong>${esc(hariNames[Number(row.hari_minggu)] || row.hari_minggu)}</strong></td>
+                <td><strong>${esc(hariNames[hari] || hari)}</strong></td>
                 <td>
-                    <span class="badge ${row.sesi === 'PAGI' ? 'badge-info' : 'badge-warning'}">${esc(row.sesi)}</span>
+                    <span class="badge ${sesiBadge}">${esc(row.sesi)}</span>
                     <div style="font-size:12px;margin-top:2px;">${esc(String(row.jam_mulai).slice(0,5))} – ${esc(String(row.jam_selesai).slice(0,5))}</div>
                 </td>
                 <td>${esc(row.nama_dokter)}</td>
-                <td>${esc(row.nama_poli)} <span class="badge badge-muted">Z${esc(row.zona_layanan)}</span></td>
-                <td>JKN: <strong>${esc(row.kuota_jkn)}</strong> · Non-JKN: <strong>${esc(row.kuota_non_jkn)}</strong></td>
+                <td>${esc(row.nama_poli)} <span class="badge badge-muted">${esc(formatZona(row.zona_layanan))}</span></td>
+                <td>JKN: <strong>${esc(kuotaJkn)}</strong> · Non-JKN: <strong>${esc(kuotaNonJkn)}</strong></td>
                 <td>${esc(row.batas_tutup_menit)} menit</td>
                 <td><span class="badge ${row.status_aktif ? 'badge-success' : 'badge-danger'}">${row.status_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td>
@@ -211,12 +236,12 @@ window.editRow = (id) => {
     document.getElementById('fieldId').value = r.id;
     document.getElementById('dokter_id').value = r.dokter_id;
     document.getElementById('poliklinik_id').value = r.poliklinik_id;
-    document.getElementById('hari_minggu').value = r.hari_minggu;
+    document.getElementById('hari_minggu').value = r.hari_ke ?? r.hari_minggu;
     document.getElementById('sesi').value = r.sesi;
     document.getElementById('jam_mulai').value = String(r.jam_mulai).slice(0, 5);
     document.getElementById('jam_selesai').value = String(r.jam_selesai).slice(0, 5);
-    document.getElementById('kuota_jkn').value = r.kuota_jkn;
-    document.getElementById('kuota_non_jkn').value = r.kuota_non_jkn;
+    document.getElementById('kuota_jkn').value = r.kuota_default_jkn ?? r.kuota_jkn ?? 0;
+    document.getElementById('kuota_non_jkn').value = r.kuota_default_non_jkn ?? r.kuota_non_jkn ?? 0;
     document.getElementById('batas_tutup_menit').value = r.batas_tutup_menit;
     document.getElementById('status_aktif').checked = !!r.status_aktif;
     document.getElementById('formModal').classList.add('open');
@@ -224,7 +249,7 @@ window.editRow = (id) => {
 
 window.toggleRow = async (id) => {
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/jadwal-dokter') ?>/${id}/status`, { method: 'PATCH', body: {} });
+        const res = await SimrsAdmin.apiRequest(`${API_URL}/${id}/status`, { method: 'PATCH', body: {} });
         SimrsAdmin.toast(res.message);
         table.reload();
     } catch (e) {
@@ -248,7 +273,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         status_aktif: document.getElementById('status_aktif').checked,
     };
     try {
-        const url = id ? `<?= base_url('api/admin/jadwal-dokter') ?>/${id}` : '<?= base_url('api/admin/jadwal-dokter') ?>';
+        const url = id ? `${API_URL}/${id}` : API_URL;
         const res = await SimrsAdmin.apiRequest(url, { method: id ? 'PUT' : 'POST', body });
         SimrsAdmin.toast(res.message);
         closeModal();

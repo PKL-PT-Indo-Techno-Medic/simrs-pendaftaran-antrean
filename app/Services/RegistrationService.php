@@ -6,6 +6,7 @@ use CodeIgniter\Database\BaseConnection;
 use Config\Database;
 use DateTimeImmutable;
 use DateTimeZone;
+use DomainException;
 use Throwable;
 
 class RegistrationService
@@ -456,6 +457,361 @@ class RegistrationService
         $normalized = strtolower(trim((string) $value));
         return in_array($normalized, ['t', 'true', '1', 'yes', 'on'], true);
     }
+    
+    /**
+     * CHECK-IN MANDIRI APM / LOKET (FR-04)
+     * Memvalidasi hari-H, menjalankan VisitStateMachine, mencatat waktu_checkin,
+     * dan menyiapkan event Task ID 3 untuk pasien lama (tanpa antrean loket).
+     */
+    public function checkIn(string $kodeBooking, array $actorUser, string $ipAddress, bool $simulateBpjsPending = false): array
+    {
+        $kodeBooking = trim($kodeBooking);
+        if ($kodeBooking === '') {
+            return $this->fail(422, 'Kode booking wajib diisi.');
+        }
+
+        $now        = new DateTimeImmutable('now', $this->tz);
+        $todayStr   = $now->format('Y-m-d');
+        $nowSql     = $now->format('Y-m-d H:i:s');
+        $nowEpochMs = (int) round(microtime(true) * 1000);
+
+        $this->db->transBegin();
+
+        try {
+            // Kunci baris registrasi agar tidak bisa di-checkin 2x secara bersamaan
+            $reg = $this->db->query(
+                'SELECT r.*, k.tgl_periksa, pj.tipe_penjamin, pj.wajib_bridging_vclaim
+                 FROM registrasi_antrean r
+                 JOIN kuota_harian k ON k.id = r.kuota_harian_id
+                 JOIN penjamin pj ON pj.id = r.penjamin_id
+                 WHERE r.kode_booking = ?
+                 FOR UPDATE OF r',
+                [$kodeBooking]
+            )->getRowArray();
+
+            if (! $reg) {
+                $this->db->transRollback();
+                return $this->fail(404, 'Kode booking tidak ditemukan.');
+            }
+
+            // Check-in hanya sah pada tanggal pemeriksaan (Hari-H)
+            if ($reg['tgl_periksa'] !== $todayStr) {
+                $this->db->transRollback();
+                return $this->fail(
+                    422,
+                    "Check-in hanya dapat dilakukan pada tanggal pemeriksaan ({$reg['tgl_periksa']}). Hari ini: {$todayStr}."
+                );
+            }
+
+            $wajibVclaim  = $this->isPgBoolTrue($reg['wajib_bridging_vclaim']);
+            $targetStatus = ($wajibVclaim && $simulateBpjsPending)
+                ? VisitStateMachine::STATUS_PENDING_BRIDGING
+                : VisitStateMachine::STATUS_CHECKED_IN;
+
+            // Validasi transisi lewat State Machine
+            VisitStateMachine::assertTransition($reg['status_antrean'], $targetStatus);
+
+            $this->db->query(
+                'UPDATE registrasi_antrean
+                 SET status_antrean = ?,
+                     waktu_checkin = COALESCE(waktu_checkin, ?)
+                 WHERE id = ?',
+                [$targetStatus, $nowSql, $reg['id']]
+            );
+
+            // Jika pasien lama mandiri (antrean_loket_id NULL) & sudah CHECKED_IN,
+            // siapkan antrean Task ID 3 (idempotent via ON CONFLICT DO NOTHING)
+            if ($targetStatus === VisitStateMachine::STATUS_CHECKED_IN && $reg['antrean_loket_id'] === null) {
+                $this->db->query(
+                    "INSERT INTO antrol_task_logs (registrasi_id, task_id, waktu_ms, status_kirim, retry_count, pesan_bpjs)
+                     VALUES (?, 3, ?, 'RETRY', 0, 'Check-in mandiri berhasil; menunggu dispatcher Antrol')
+                     ON CONFLICT (registrasi_id, task_id) DO NOTHING",
+                    [$reg['id'], $nowEpochMs]
+                );
+            }
+
+            $this->auditService->record(
+                (int) $actorUser['id'],
+                'UPDATE',
+                'registrasi_antrean',
+                (int) $reg['id'],
+                [
+                    'status_antrean' => $reg['status_antrean'],
+                    'waktu_checkin'  => $reg['waktu_checkin'],
+                ],
+                [
+                    'status_antrean' => $targetStatus,
+                    'waktu_checkin'  => $reg['waktu_checkin'] ?? $nowSql,
+                ],
+                $ipAddress
+            );
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                return $this->fail(500, 'Gagal menyimpan proses check-in.');
+            }
+
+            $this->db->transCommit();
+
+            $httpStatus = $targetStatus === VisitStateMachine::STATUS_PENDING_BRIDGING ? 202 : 200;
+            $message    = $targetStatus === VisitStateMachine::STATUS_PENDING_BRIDGING
+                ? 'Terdaftar lokal (PENDING_BRIDGING), penerbitan SEP masuk antrean ulang.'
+                : 'Check-in berhasil. Pasien silakan menuju ruang tunggu poliklinik.';
+
+            return [
+                'success'     => true,
+                'http_status' => $httpStatus,
+                'message'     => $message,
+                'data'        => [
+                    'id'                 => (int) $reg['id'],
+                    'kode_booking'       => $reg['kode_booking'],
+                    'no_rawat'           => $reg['no_rawat'],
+                    'nomor_antrean_poli' => $reg['nomor_antrean_poli'],
+                    'status_sebelumnya'  => $reg['status_antrean'],
+                    'status_antrean'     => $targetStatus,
+                    'waktu_checkin'      => $reg['waktu_checkin'] ?? $nowSql,
+                    'next_allowed'       => VisitStateMachine::allowedNext($targetStatus),
+                ],
+            ];
+        } catch (DomainException $e) {
+            $this->db->transRollback();
+            return $this->fail(422, $e->getMessage());
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            return $this->fail(500, 'Kesalahan internal saat check-in: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * PEMBATALAN ATOMIK & RESTORASI KUOTA ANTI-DEADLOCK (FR-09 & TC-05)
+     * Urutan kunci konsisten dengan createBooking(): kuota_harian -> registrasi_antrean.
+     */
+    public function cancelBooking(
+        string $kodeBooking,
+        string $alasanBatal,
+        array $actorUser,
+        string $ipAddress,
+        ?string $verifikasiNoRm = null
+    ): array {
+        $kodeBooking = trim($kodeBooking);
+        $alasanBatal = trim($alasanBatal);
+
+        if ($kodeBooking === '' || strlen($alasanBatal) < 5) {
+            return $this->fail(422, 'Kode booking dan alasan_batal (minimal 5 karakter) wajib diisi.');
+        }
+
+        // Tahap 1 (Non-Locking Pre-Read): Cari ID kuota untuk menjaga urutan lock anti-deadlock
+        $meta = $this->db->query(
+            'SELECT r.id, r.kuota_harian_id, ps.no_rm
+             FROM registrasi_antrean r
+             JOIN pasien ps ON ps.id = r.pasien_id
+             WHERE r.kode_booking = ?
+             LIMIT 1',
+            [$kodeBooking]
+        )->getRowArray();
+
+        if (! $meta) {
+            return $this->fail(404, 'Kode booking tidak ditemukan.');
+        }
+
+        // Proteksi Anti-IDOR untuk role PASIEN: wajib menyertakan no_rm yang cocok
+        if (($actorUser['kode_role'] ?? '') === 'PASIEN') {
+            if ($verifikasiNoRm === null || trim($verifikasiNoRm) !== $meta['no_rm']) {
+                return $this->fail(403, 'Verifikasi kepemilikan gagal. Sertakan no_rm pasien yang sesuai untuk membatalkan.');
+            }
+        }
+
+        $nowEpochMs = (int) round(microtime(true) * 1000);
+        $this->db->transBegin();
+
+        try {
+            // LOCK #1: Kunci baris kuota_harian TERLEBIH DAHULU (sama persis dengan createBooking)
+            $kuota = $this->db->query(
+                'SELECT id, kuota_maks_jkn, kuota_terpakai_jkn,
+                        kuota_maks_non_jkn, kuota_terpakai_non_jkn, status_kuota
+                 FROM kuota_harian
+                 WHERE id = ?
+                 FOR UPDATE',
+                [$meta['kuota_harian_id']]
+            )->getRowArray();
+
+            // LOCK #2: Baru kunci baris registrasi_antrean
+            $reg = $this->db->query(
+                'SELECT r.*, pj.tipe_penjamin
+                 FROM registrasi_antrean r
+                 JOIN penjamin pj ON pj.id = r.penjamin_id
+                 WHERE r.id = ?
+                 FOR UPDATE OF r',
+                [$meta['id']]
+            )->getRowArray();
+
+            if (! $kuota || ! $reg) {
+                $this->db->transRollback();
+                return $this->fail(404, 'Data registrasi atau kuota tidak ditemukan.');
+            }
+
+            // Validasi transisi status ke BATAL lewat VisitStateMachine
+            VisitStateMachine::assertTransition($reg['status_antrean'], VisitStateMachine::STATUS_BATAL);
+
+            // 1. Ubah status ke BATAL (Haram DELETE permanen)
+            $this->db->query(
+                "UPDATE registrasi_antrean
+                 SET status_antrean = 'BATAL',
+                     alasan_batal = ?
+                 WHERE id = ?",
+                [$alasanBatal, $reg['id']]
+            );
+
+            // 2. Kembalikan kuota secara atomik (tidak boleh negatif; PENUH -> BUKA)
+            $isJkn           = strtoupper($reg['tipe_penjamin']) === 'BPJS';
+            $newPakaiJkn     = $isJkn ? max(0, (int) $kuota['kuota_terpakai_jkn'] - 1) : (int) $kuota['kuota_terpakai_jkn'];
+            $newPakaiNonJkn  = ! $isJkn ? max(0, (int) $kuota['kuota_terpakai_non_jkn'] - 1) : (int) $kuota['kuota_terpakai_non_jkn'];
+            $newStatusKuota  = ($kuota['status_kuota'] === 'PENUH') ? 'BUKA' : $kuota['status_kuota'];
+
+            $this->db->query(
+                'UPDATE kuota_harian
+                 SET kuota_terpakai_jkn = ?,
+                     kuota_terpakai_non_jkn = ?,
+                     status_kuota = ?
+                 WHERE id = ?',
+                [$newPakaiJkn, $newPakaiNonJkn, $newStatusKuota, $kuota['id']]
+            );
+
+            // 3. Catat pemicu Task ID 99 (Batal) untuk dikirim ke Antrol BPJS
+            $this->db->query(
+                "INSERT INTO antrol_task_logs (registrasi_id, task_id, waktu_ms, status_kirim, retry_count, pesan_bpjs)
+                 VALUES (?, 99, ?, 'RETRY', 0, ?)
+                 ON CONFLICT (registrasi_id, task_id) DO NOTHING",
+                [$reg['id'], $nowEpochMs, 'Dibatalkan: ' . substr($alasanBatal, 0, 200)]
+            );
+
+            // 4. Catat ke Audit Trail (data_lama vs data_baru)
+            $this->auditService->record(
+                (int) $actorUser['id'],
+                'BATAL',
+                'registrasi_antrean',
+                (int) $reg['id'],
+                [
+                    'status_antrean'     => $reg['status_antrean'],
+                    'kuota_terpakai_jkn' => (int) $kuota['kuota_terpakai_jkn'],
+                    'kuota_terpakai_non' => (int) $kuota['kuota_terpakai_non_jkn'],
+                    'status_kuota'       => $kuota['status_kuota'],
+                ],
+                [
+                    'status_antrean'     => VisitStateMachine::STATUS_BATAL,
+                    'alasan_batal'       => $alasanBatal,
+                    'kuota_terpakai_jkn' => $newPakaiJkn,
+                    'kuota_terpakai_non' => $newPakaiNonJkn,
+                    'status_kuota'       => $newStatusKuota,
+                    'task_id_triggered'  => 99,
+                ],
+                $ipAddress
+            );
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                return $this->fail(500, 'Gagal membatalkan reservasi.');
+            }
+
+            $this->db->transCommit();
+
+            return [
+                'success'     => true,
+                'http_status' => 200,
+                'message'     => 'Reservasi berhasil dibatalkan, kuota dokter telah dikembalikan, dan Task ID 99 tercatat.',
+                'data'        => [
+                    'id'                 => (int) $reg['id'],
+                    'kode_booking'       => $reg['kode_booking'],
+                    'status_sebelumnya'  => $reg['status_antrean'],
+                    'status_antrean'     => VisitStateMachine::STATUS_BATAL,
+                    'alasan_batal'       => $alasanBatal,
+                    'task_id_queued'     => 99,
+                    'kuota_terbaru'      => [
+                        'status_kuota'           => $newStatusKuota,
+                        'kuota_terpakai_jkn'     => $newPakaiJkn,
+                        'kuota_terpakai_non_jkn' => $newPakaiNonJkn,
+                    ],
+                ],
+            ];
+        } catch (DomainException $e) {
+            $this->db->transRollback();
+            return $this->fail(422, $e->getMessage());
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            return $this->fail(500, 'Kesalahan internal saat membatalkan reservasi: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * TRANSISI STATUS LAYANAN (PENDING_BRIDGING -> CHECKED_IN -> DIPANGGIL -> SELESAI)
+     * Sengaja menolak target 'BATAL' agar restorasi kuota tidak pernah terlewati.
+     */
+    public function transitionStatus(string $kodeBooking, string $targetStatus, array $actorUser, string $ipAddress): array
+    {
+        $kodeBooking  = trim($kodeBooking);
+        $targetStatus = strtoupper(trim($targetStatus));
+
+        if ($targetStatus === VisitStateMachine::STATUS_BATAL) {
+            return $this->fail(422, 'Pembatalan wajib menggunakan endpoint /cancel agar kuota dikembalikan dan Task ID 99 tercatat.');
+        }
+
+        $this->db->transBegin();
+
+        try {
+            $reg = $this->db->query(
+                'SELECT * FROM registrasi_antrean WHERE kode_booking = ? FOR UPDATE',
+                [$kodeBooking]
+            )->getRowArray();
+
+            if (! $reg) {
+                $this->db->transRollback();
+                return $this->fail(404, 'Kode booking tidak ditemukan.');
+            }
+
+            VisitStateMachine::assertTransition($reg['status_antrean'], $targetStatus);
+
+            $this->db->query(
+                'UPDATE registrasi_antrean SET status_antrean = ? WHERE id = ?',
+                [$targetStatus, $reg['id']]
+            );
+
+            $this->auditService->record(
+                (int) $actorUser['id'],
+                'UPDATE',
+                'registrasi_antrean',
+                (int) $reg['id'],
+                ['status_antrean' => $reg['status_antrean']],
+                ['status_antrean' => $targetStatus],
+                $ipAddress
+            );
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                return $this->fail(500, 'Gagal memperbarui status kunjungan.');
+            }
+
+            $this->db->transCommit();
+
+            return [
+                'success'     => true,
+                'http_status' => 200,
+                'message'     => "Status kunjungan berhasil diperbarui: {$reg['status_antrean']} -> {$targetStatus}.",
+                'data'        => [
+                    'kode_booking'      => $reg['kode_booking'],
+                    'status_sebelumnya' => $reg['status_antrean'],
+                    'status_antrean'    => $targetStatus,
+                    'next_allowed'      => VisitStateMachine::allowedNext($targetStatus),
+                ],
+            ];
+        } catch (DomainException $e) {
+            $this->db->transRollback();
+            return $this->fail(422, $e->getMessage());
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            return $this->fail(500, 'Kesalahan internal saat transisi status: ' . $e->getMessage());
+        }
+    }
+
 
     private function fail(int $httpStatus, string $message): array
     {

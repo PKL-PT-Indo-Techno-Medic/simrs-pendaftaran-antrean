@@ -25,7 +25,6 @@ $routes->group('api/v1', static function ($routes) {
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK,PASIEN'],
     ]);
 
-    // Langkah 3: State Machine Check-in, Pembatalan Atomik & Merge Pasien
     $routes->post('registrations/(:segment)/checkin', 'Api\RegistrationController::checkIn/$1', [
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK'],
     ]);
@@ -42,6 +41,26 @@ $routes->group('api/v1', static function ($routes) {
     $routes->get('patients/(:num)', 'Api\PatientController::show/$1', [
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
     ]);
+
+    $routes->get('bridging/vclaim/peserta/(:segment)', 'Api\BridgingController::cekPeserta/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK'],
+    ]);
+    $routes->post('bridging/vclaim/sep', 'Api\BridgingController::insertSep', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK'],
+    ]);
+    $routes->post('bridging/vclaim/sep/(:segment)/cancel', 'Api\BridgingController::cancelSep/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
+    ]);
+    $routes->post('bridging/antrol/task', 'Api\BridgingController::pushTask', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK'],
+    ]);
+    $routes->get('bridging/antrol/task/(:segment)', 'Api\BridgingController::taskTimeline/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
+    ]);
+    $routes->post('bridging/satusehat/patients/(:num)/sync', 'Api\BridgingController::syncSatuSehatPatient/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
+    ]);
 });
+
 
 

@@ -24,6 +24,8 @@ class AuditTrailService
         'nik',
         'no_bpjs',
         'no_hp',
+        'nokartu',
+        'no_kartu',
     ];
 
     public function __construct()

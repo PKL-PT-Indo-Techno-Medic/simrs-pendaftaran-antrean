@@ -34,8 +34,14 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
-        'jwt'  => \App\Filters\JwtAuthFilter::class,
-        'rbac' => \App\Filters\RbacFilter::class,
+
+        // === FILTER API CORE ENGINE (DEV 1) ===
+        'jwt'           => \App\Filters\JwtAuthFilter::class,
+        'rbac'          => \App\Filters\RbacFilter::class,
+
+        // === FILTER WEB UI (DEV 2) ===
+        'auth'          => \App\Filters\AuthFilter::class,
+        'role'          => \App\Filters\RoleFilter::class,
     ];
 
     /**
@@ -75,12 +81,13 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
-            // 'invalidchars',
+            // Kecualikan API JWT stateless (api/v1/*); pertahankan proteksi CSRF untuk rute Web UI & session API Dev 2
+            'csrf' => ['except' => ['api/v1/*']],
+            'invalidchars',
         ],
         'after' => [
             // 'honeypot',
-            // 'secureheaders',
+            'secureheaders',
         ],
     ];
 

@@ -1,69 +1,149 @@
-# CodeIgniter 4 Application Starter
+# SIMRS — Modul Pendaftaran Pasien Multi-Channel & Manajemen Antrean Terintegrasi BPJS (Titik 1)
 
-## What is CodeIgniter?
+Sistem informasi manajemen pendaftaran rawat jalan multi-kanal (**E-Pasien, Kios APM, Mobile JKN, dan Loket Admisi**) berbasis **CodeIgniter 4 + PostgreSQL 16+** yang dirancang mengacu pada standar **PMK No. 24 Tahun 2022**, **UU No. 27 Tahun 2022 (UU PDP)**, spesifikasi **BPJS VClaim V2 & Antrol V2**, serta alur operasional nyata **RSUD Panembahan Senopati Bantul** dan **RSUP Dr. Sardjito Yogyakarta**.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+---
 
-This repository holds a composer-installable app starter.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+## Fitur Utama (4 Pilar + 1 Opsional)
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+1. **Authentication, Authorization & Audit Trail (Pilar 1)**
+   - Login aman berbasis **JWT** (`Argon2id/Bcrypt`), proteksi *brute-force* (5 percobaan/menit → `HTTP 429`), dan batas waktu sesi (*TTL*).
+   - **RBAC 4 Peran Ketat:** `ADMIN`, `ADMISI`, `APM_KIOSK`, dan `PASIEN` beserta proteksi anti-IDOR.
+   - **`AuditTrailService` (*Append-Only*):** Dilarang hapus (`DELETE`), mencatat `data_lama` vs `data_baru` (`JSONB`), dan menyamarkan data sensitif (`nik`, `no_bpjs`, `password`) otomatis.
+2. **Master Data 3NF & Multi-Config (Pilar 2)**
+   - Skema penuh **17 Tabel, 154 Atribut, 19 Relasi (`R1`–`R19`)**, 3 *Unique Composite Index* (termasuk *Partial Unique Index* PostgreSQL), dan indeks performa.
+   - Mendukung Zona Layanan, Sesi Pagi/Sore, aturan penjamin (BPJS H-30 vs Umum H-5), dan `SYSTEM_CONFIGS` lintas faskes.
+3. **Engine Transaksi, Konkurensi & Bridging BPJS (Pilar 3)**
+   - **Zero Double Booking (`SELECT ... FOR UPDATE`):** Penguncian kuota harian atomik untuk mencegah *race condition* pada slot kuota terakhir.
+   - **Visit State Machine:** Menjaga transisi status (`BOOKED` → `CHECKED_IN`/`PENDING_BRIDGING` → `DIPANGGIL` → `SELESAI` / `BATAL`).
+   - **Pembatalan Anti-Deadlock & Merge Pasien Ganda:** Restorasi kuota atomik + Task ID 99 dan penggabungan No. RM IGD (`merged_to_id`) tanpa hapus riwayat.
+   - **Bridging BPJS V2 & SATUSEHAT:** Pipeline `HMAC-SHA256`, dekripsi `AES-256-CBC` + `LZ-String`, penerbitan SEP otomatis, *Sequencer* ketat Task ID `1–7` & `99`, *Auto-Retry Worker* dengan *Exponential Backoff*, dan sinkronisasi `ihs_patient_id`.
+4. **Riwayat, Monitoring & Pelaporan (Pilar 4)**
+   - *Server-side pagination*, *multi-filter*, dan *whitelist sorting* pada data registrasi, `audit_logs`, serta `bridging_logs` dilengkapi pemicu *manual retry*.
+5. **Perangkat Eksternal (Opsional)**
+   - Cetak struk antrean Thermal 58/80mm, cetak lembar SEP A5/A4, dan input USB HID QR Scanner pada antarmuka APM.
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework.
+---
 
-## Installation & updates
+## Spesifikasi Tech Stack
 
-`composer create-project codeigniter4/appstarter` then `composer update` whenever
-there is a new release of the framework.
+| Komponen | Teknologi |
+| :--- | :--- |
+| **Backend** | PHP 8.2+ / CodeIgniter 4 |
+| **Database** | PostgreSQL 16+ (`BIGSERIAL`, `JSONB`, *Partial Unique Index*, `FOR UPDATE`) |
+| **Auth & Crypto** | `firebase/php-jwt`, `nullpunkt/lz-string-php`, OpenSSL `AES-256-CBC` |
+| **Frontend** | HTML5, CSS3, Bootstrap/Tailwind, Vanilla JS (Fetch API) |
 
-When updating, check the release notes to see if there are any changes you might need to apply
-to your `app` folder. The affected files can be copied or merged from
-`vendor/codeigniter4/framework/app`.
+---
 
-## Setup
+## Panduan Instalasi & Menjalankan Proyek
 
-Copy `env` to `.env` and tailor for your app, specifically the baseURL
-and any database settings.
+### 1. Prasyarat
+- PHP 8.2+ dengan ekstensi **`pgsql`**, **`pdo_pgsql`**, **`openssl`**, **`intl`**, dan **`mbstring`** aktif di `php.ini`.
+- Composer & PostgreSQL 16+.
 
-## Important Change with index.php
+### 2. Clone & Instal Dependensi
+```bash
+git clone https://github.com/USERNAME_KAMU/simrs-reg-titik1.git
+cd simrs-reg-titik1
+composer install
+```
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+### 3. Konfigurasi `.env`
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+Salin `.env.example` menjadi `.env`, buat database `simrs_reg_db` di PostgreSQL, lalu sesuaikan konfigurasi berikut di `.env`:
 
-**Please** read the user guide for a better explanation of how CI4 works!
+```ini
+CI_ENVIRONMENT = development
+app.baseURL = 'http://localhost:8080/'
 
-## Repository Management
+# Database PostgreSQL
+database.default.hostname = 127.0.0.1
+database.default.database = simrs_reg_db
+database.default.username = postgres
+database.default.password = 'PASSWORD_POSTGRES_KAMU'
+database.default.DBDriver = Postgre
+database.default.port = 5432
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+# JWT Security (minimal 32 karakter acak)
+JWT_SECRET = 'ganti_dengan_string_acak_minimal_64_karakter_simrs_titik1_2026_aman'
+JWT_TTL_SECONDS = 3600
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+# Bridging BPJS V2 (mode: mock | sandbox | production)
+BPJS_MODE = mock
+BPJS_CONS_ID = '12345'
+BPJS_SECRET_KEY = 'secret_key_simulasi_bpjs_v2_aman'
+BPJS_VCLAIM_USER_KEY = 'vclaim_user_key_simulasi_001'
+BPJS_ANTROL_USER_KEY = 'antrol_user_key_simulasi_001'
+BPJS_VCLAIM_BASE_URL = 'https://apijkn-dev.bpjs-kesehatan.go.id/vclaim-rest-dev'
+BPJS_ANTROL_BASE_URL = 'https://apijkn-dev.bpjs-kesehatan.go.id/antreanrs_dev'
+BPJS_PPK_PELAYANAN = '0123R001'
+BPJS_TIMEOUT_SECONDS = 10
 
-## Server Requirements
+# SATUSEHAT (mode: mock | sandbox | production)
+SATUSEHAT_MODE = mock
+SATUSEHAT_AUTH_URL = 'https://api-satusehat-stg.dto.kemkes.go.id/oauth2/v1'
+SATUSEHAT_BASE_URL = 'https://api-satusehat-stg.dto.kemkes.go.id/fhir-r4/v1'
+SATUSEHAT_CLIENT_ID = 'client_id_simulasi_satusehat'
+SATUSEHAT_CLIENT_SECRET = 'client_secret_simulasi_satusehat'
+```
 
-PHP version 8.2 or higher is required, with the following extensions installed:
+### 4. Jalankan Migrasi, Seeder & Server
+```bash
+php spark migrate
+php spark db:seed InitAuthSeeder
+php spark db:seed DevMasterSeeder
+php spark serve
+```
 
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
+Akses `http://localhost:8080/api/health-db` untuk memverifikasi 17 tabel PostgreSQL aktif.
 
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using below PHP 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
+---
 
-Additionally, make sure that the following extensions are enabled in your PHP:
+## Akun Pengujian Bawaan (`InitAuthSeeder`)
 
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| `ADMIN` | `admin_rs` | `Password123!` |
+| `ADMISI` | `admisi_01` | `Password123!` |
+| `APM_KIOSK` | `apm_lobi_01` | `Password123!` |
+| `PASIEN` | `pasien_demo` | `Password123!` |
+
+---
+
+## Ringkasan Endpoint API Utama (`/api/v1`)
+
+| Method & Endpoint | Role Diizinkan | Fungsi |
+| :--- | :--- | :--- |
+| `POST /auth/login` | Publik | Login JWT + Anti Brute-Force Rate Limit |
+| `GET /auth/me` & `POST /auth/logout` | Semua Role | Info sesi aktif & pencatatan logout audit |
+| `POST /registrations` | Semua Role | Pendaftaran multi-channel (`FOR UPDATE` Row Lock) |
+| `GET /registrations` | `ADMIN`, `ADMISI` | Daftar kunjungan (Pagination & Multi-Filter) |
+| `POST /registrations/{kode}/checkin` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Check-in Hari-H + State Machine |
+| `POST /registrations/{kode}/cancel` | `ADMIN`, `ADMISI`, `PASIEN` | Pembatalan atomik + restorasi kuota + Task ID 99 |
+| `PATCH /registrations/{kode}/status` | `ADMIN`, `ADMISI` | Transisi status (`DIPANGGIL` → `SELESAI`) |
+| `POST /patients/merge` | `ADMIN`, `ADMISI` | Gabung No. RM ganda IGD tanpa hapus riwayat |
+| `POST /bridging/vclaim/sep` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Validasi VClaim + Rujukan + Terbit SEP + Fallback |
+| `POST /bridging/antrol/task` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Kirim Task ID berurutan (1–7, 99) |
+| `POST /bridging/satusehat/patients/{id}/sync` | `ADMIN`, `ADMISI` | Sinkronisasi `ihs_patient_id` SATUSEHAT |
+| `GET /admin/bridging-logs` & `POST .../retry` | `ADMIN` | Monitoring error & pemicu manual retry |
+
+---
+
+## Worker CLI & Pengujian Konkurensi (TC-01)
+
+```bash
+# 1. Jalankan Auto-Retry Worker untuk antrean PENDING BPJS/SATUSEHAT
+php spark bridging:retry --force
+
+# 2. Jalankan Load Test 100 Request Paralel pada 1 Slot Kuota Terakhir (TC-01 / NFR-01)
+php spark db:seed TestS5LoadSeeder
+php scripts/test_tc01_concurrency.php <JADWAL_ID> <TANGGAL_HARI_INI> <FIRST_PASIEN_ID> 100 50
+```
+
+---
+
+## Pembagian Tim Pengembang
+
+- **Developer 1 (Core Engine, Security & Bridging Architect):** Skema 17 tabel PostgreSQL, Auth JWT/RBAC, `AuditTrailService`, `RegistrationService` (Row Locking), `VisitStateMachine`, `PatientMergeService`, `BpjsCryptoHelper`, `VClaimService`, `AntrolTaskService`, `SatuSehatService`, `BridgingRetryService`, dan Load Test TC-01.
+- **Developer 2 (Front-Office, Master Data, Multi-Channel UI & Reporting):** CRUD Master Data & Konfigurasi, antarmuka E-Pasien, Kios APM 4-langkah, Loket Admisi & Display TV, Dashboard Laporan/Monitoring, serta template cetak dokumen.

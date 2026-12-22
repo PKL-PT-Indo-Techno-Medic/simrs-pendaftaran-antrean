@@ -21,12 +21,10 @@ class PasienModel extends Model
         'no_bpjs',
         'ihs_patient_id',
         'nama_lengkap',
-        'tempat_lahir',
         'tgl_lahir',
         'jenis_kelamin',
         'no_hp',
         'alamat',
-        'is_darurat_bayi',
         'status_pasien',
         'merged_to_id',
     ];
@@ -42,6 +40,17 @@ class PasienModel extends Model
     {
         $builder = $this->db->table('pasien');
 
+        // Filter kategori NIK null (darurat/bayi) diturunkan langsung dari kolom `nik`
+        // sesuai skema SKPL 13 kolom pada tabel `pasien`.
+        if (array_key_exists('is_darurat_bayi', $params) && $params['is_darurat_bayi'] !== null && $params['is_darurat_bayi'] !== '') {
+            $isDaruratFilter = $this->parseFilterBool($params['is_darurat_bayi']);
+            if ($isDaruratFilter === true) {
+                $builder->where('pasien.nik IS NULL', null, false);
+            } elseif ($isDaruratFilter === false) {
+                $builder->where('pasien.nik IS NOT NULL', null, false);
+            }
+        }
+
         $result = $this->paginateQuery(
             $builder,
             $params,
@@ -55,16 +64,15 @@ class PasienModel extends Model
                 'created_at'    => 'pasien.created_at',
             ],
             [
-                'status'          => ['column' => 'pasien.status_pasien', 'type' => 'string'],
-                'jenis_kelamin'   => ['column' => 'pasien.jenis_kelamin', 'type' => 'string'],
-                'is_darurat_bayi' => ['column' => 'pasien.is_darurat_bayi', 'type' => 'bool'],
+                'status'        => ['column' => 'pasien.status_pasien', 'type' => 'string'],
+                'jenis_kelamin' => ['column' => 'pasien.jenis_kelamin', 'type' => 'string'],
             ],
             'created_at',
             'desc',
             'pasien.created_at'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['is_darurat_bayi']);
+        $result['data'] = array_map([$this, 'appendDerivedFields'], $result['data']);
 
         return $result;
     }
@@ -85,7 +93,7 @@ class PasienModel extends Model
         }
 
         $builder = $this->db->table('pasien')
-            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tempat_lahir, tgl_lahir, jenis_kelamin, no_hp, is_darurat_bayi, status_pasien, merged_to_id');
+            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tgl_lahir, jenis_kelamin, no_hp, status_pasien, merged_to_id');
 
         if (! $includeMerged) {
             $builder->where('status_pasien !=', 'MERGED');
@@ -104,13 +112,27 @@ class PasienModel extends Model
             ->get()
             ->getResultArray();
 
-        $rows      = $this->normalizeBooleans($rows, ['is_darurat_bayi']);
+        $rows      = array_map([$this, 'appendDerivedFields'], $rows);
         $elapsedMs = round((microtime(true) - $start) * 1000, 2);
 
         return [
             'data'       => $rows,
             'elapsed_ms' => $elapsedMs,
         ];
+    }
+
+    /**
+     * Tambahkan field virtual kompatibilitas UI tanpa mengubah skema 13 kolom SKPL.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private function appendDerivedFields(array $row): array
+    {
+        $row['is_darurat_bayi'] = ($row['nik'] ?? null) === null || trim((string) $row['nik']) === '';
+
+        return $row;
     }
 
     /**

@@ -1,14 +1,15 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
+<div class="patient-layout-shell">
 <!-- Pencarian Instan (<500 ms) -->
-<div class="card" style="margin-bottom:18px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+<div class="card patient-card-pad" style="margin-bottom:18px;">
+    <div class="patient-header-row" style="margin-bottom:10px;">
         <div>
             <h3 style="margin:0;">Pencarian Instan Pasien (&lt;500 ms)</h3>
             <span style="font-size:12px;color:#64748b;">Ketik No. RM, NIK, No. BPJS, atau Nama Lengkap</span>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="patient-action-group">
             <span id="searchLatencyBadge" class="badge badge-muted">Siap mencari</span>
             <button type="button" class="btn btn-warning" id="btnMergeOpen">⇄ Merge No. RM (Dev 1)</button>
             <button type="button" class="btn btn-primary" id="btnAdd">+ Pasien Baru (Loket)</button>
@@ -48,7 +49,7 @@
         </div>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap patient-scroll-x">
         <table>
             <thead>
                 <tr>
@@ -85,7 +86,7 @@
         <form id="entityForm">
             <div class="modal-body">
                 <input type="hidden" id="fieldId">
-                <div class="form-grid">
+                <div class="form-grid patient-form-grid">
                     <div class="form-field">
                         <label for="no_rm_preview">No. RM (Otomatis)</label>
                         <input type="text" id="no_rm_preview" class="input" readonly>
@@ -105,7 +106,7 @@
                         <label for="no_bpjs">No. Kartu BPJS</label>
                         <input type="text" id="no_bpjs" class="input" maxlength="20" placeholder="13 digit No. BPJS">
                     </div>
-                    <div class="form-field full">
+                    <div class="form-field full patient-form-full">
                         <label for="nama_lengkap">Nama Lengkap Pasien *</label>
                         <input type="text" id="nama_lengkap" class="input" maxlength="150" required>
                     </div>
@@ -129,13 +130,13 @@
                         <label for="no_hp">No. HP / WhatsApp</label>
                         <input type="text" id="no_hp" class="input" maxlength="20">
                     </div>
-                    <div class="form-field full">
+                    <div class="form-field full patient-form-full">
                         <label for="alamat">Alamat Lengkap</label>
                         <textarea id="alamat" class="textarea"></textarea>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer patient-action-group">
                 <button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Pasien</button>
             </div>
@@ -174,12 +175,13 @@
                     <input type="text" id="mergeReason" class="input" required placeholder="Misal: Pasien IGD tanpa KTP digabung ke No. RM utama">
                 </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer patient-action-group">
                 <button type="button" class="btn btn-outline" onclick="closeMergeModal()">Batal</button>
                 <button type="submit" class="btn btn-warning">Kirim Permintaan Merge</button>
             </div>
         </form>
     </div>
+</div>
 </div>
 <?= $this->endSection() ?>
 
@@ -260,7 +262,7 @@ document.getElementById('instantSearchBox').addEventListener('input', (e) => {
             }
 
             box.innerHTML = res.data.map((p) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
                     <div>
                         <strong>${esc(p.no_rm)}</strong> — ${esc(p.nama_lengkap)}
                         <span style="font-size:12px;color:#475569;margin-left:8px;">NIK: ${esc(p.nik || 'NULL')} · BPJS: ${esc(p.no_bpjs || '-')}</span>

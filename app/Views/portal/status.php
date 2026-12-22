@@ -1,36 +1,40 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card" style="max-width:680px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="margin:0;">Cek Status &amp; Pembatalan Reservasi</h3>
-        <a href="<?= base_url('e-pasien') ?>" class="btn btn-outline btn-sm">← Daftar Poli Baru</a>
-    </div>
-
-    <form id="cekStatusForm" class="filter-group" style="margin-bottom:16px;">
-        <input type="text" id="kodeBookingInput" class="input" style="flex:1;" placeholder="Masukkan Kode Booking (mis. BK-20261222-0001)" required>
-        <button type="submit" class="btn btn-primary">Cek Status</button>
-    </form>
-
-    <div id="statusResultBox" style="display:none;border:1px solid #cbd5e1;border-radius:10px;padding:18px;background:#f8fafc;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-            <div>
-                <div style="font-size:12px;color:#64748b;">Kode Booking</div>
-                <strong id="stKode" style="font-size:20px;">-</strong>
+<div class="patient-layout-shell">
+    <div class="card patient-card-pad" style="max-width:680px;margin-inline:auto;">
+        <div class="patient-header-row">
+            <h3 style="margin:0;">Cek Status &amp; Pembatalan Reservasi</h3>
+            <div class="patient-action-group">
+                <a href="<?= base_url('e-pasien') ?>" class="btn btn-outline btn-sm patient-btn-mobile-full">← Daftar Poli Baru</a>
             </div>
-            <span id="stBadge" class="badge badge-info">-</span>
         </div>
-        <div id="stQr" style="margin:14px 0;"></div>
-        <div id="stDetail" style="font-size:13px;line-height:1.7;"></div>
 
-        <hr style="border:none;border-top:1px solid #cbd5e1;margin:14px 0;">
-        <form id="cancelForm">
-            <div class="form-field">
-                <label for="alasanBatal">Alasan Pembatalan (Wajib jika ingin membatalkan)</label>
-                <input type="text" id="alasanBatal" class="input" placeholder="Misal: Berhalangan hadir / ganti jadwal" required>
-            </div>
-            <button type="submit" class="btn btn-danger">Batalkan Reservasi (Kembalikan Kuota + Task 99)</button>
+        <form id="cekStatusForm" class="filter-group patient-action-group" style="margin-bottom:16px;">
+            <input type="text" id="kodeBookingInput" class="input" style="flex:1;" placeholder="Masukkan Kode Booking (mis. BK-20261222-0001)" required>
+            <button type="submit" class="btn btn-primary patient-btn-mobile-full">Cek Status</button>
         </form>
+
+        <div id="statusResultBox" style="display:none;border:1px solid #cbd5e1;border-radius:10px;padding:18px;background:#f8fafc;">
+            <div class="patient-header-row" style="margin-bottom:12px;">
+                <div>
+                    <div style="font-size:12px;color:#64748b;">Kode Booking</div>
+                    <strong id="stKode" style="font-size:20px;">-</strong>
+                </div>
+                <span id="stBadge" class="badge badge-info">-</span>
+            </div>
+            <div id="stQr" style="margin:14px 0;"></div>
+            <div id="stDetail" style="font-size:13px;line-height:1.7;"></div>
+
+            <hr style="border:none;border-top:1px solid #cbd5e1;margin:14px 0;">
+            <form id="cancelForm">
+                <div class="form-field">
+                    <label for="alasanBatal">Alasan Pembatalan (Wajib jika ingin membatalkan)</label>
+                    <input type="text" id="alasanBatal" class="input" placeholder="Misal: Berhalangan hadir / ganti jadwal" required>
+                </div>
+                <button type="submit" class="btn btn-danger patient-btn-mobile-full">Batalkan Reservasi (Kembalikan Kuota + Task 99)</button>
+            </form>
+        </div>
     </div>
 </div>
 <?= $this->endSection() ?>

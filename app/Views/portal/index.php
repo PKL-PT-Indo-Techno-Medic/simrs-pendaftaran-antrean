@@ -4,91 +4,103 @@
 <?php
 $isPasienRole = strtoupper((string) ($currentUser['kode_role'] ?? '')) === 'PASIEN';
 ?>
-<div class="card" style="margin-bottom:18px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <div>
-            <h3 style="margin:0;">Portal E-Pasien — <?= esc($rsNama) ?></h3>
-            <span style="font-size:13px;color:#475569;">Pendaftaran Rawat Jalan Daring (BPJS maks H-30 · Umum/Asuransi maks H-5)</span>
+<div class="patient-layout-shell">
+    <div class="card patient-card-pad" style="margin-bottom:18px;">
+        <div class="patient-header-row" style="margin-bottom:0;">
+            <div>
+                <h3 style="margin:0;">Portal E-Pasien — <?= esc($rsNama) ?></h3>
+                <span style="font-size:13px;color:#475569;">Pendaftaran Rawat Jalan Daring (BPJS maks H-30 · Umum/Asuransi maks H-5)</span>
+            </div>
+            <div class="patient-action-group">
+                <a href="<?= base_url('e-pasien/status') ?>" class="btn btn-outline patient-btn-mobile-full">Cek Status &amp; Pembatalan →</a>
+            </div>
         </div>
-        <a href="<?= base_url('e-pasien/status') ?>" class="btn btn-outline">Cek Status &amp; Pembatalan →</a>
     </div>
 
-    <div class="form-grid">
-        <?php if (! $isPasienRole): ?>
-            <div class="form-field full">
-                <label for="portalPasienSearch">Pasien (Preview Mode <?= esc($currentUser['kode_role'] ?? '') ?> — Cari No. RM / Nama)</label>
-                <input type="text" id="portalPasienSearch" class="input" placeholder="Ketik minimal 2 huruf, misal: Siti">
-                <select id="portalPasienId" class="select" style="margin-top:6px;">
-                    <option value="">-- Pilih Pasien --</option>
-                </select>
-            </div>
-        <?php else: ?>
-            <div class="form-field full">
-                <div class="alert alert-success" style="margin:0;">
-                    Terhubung sebagai pasien: <strong><?= esc($currentUser['nama_lengkap'] ?? '') ?></strong>
-                    (ID Rekam Medis: #<?= esc((string) ($currentUser['pasien_id'] ?? '-')) ?>)
+    <div class="patient-layout-grid">
+        <div class="patient-priority-2">
+            <div id="slotWindowAlert" class="alert alert-danger" style="display:none;"></div>
+
+            <!-- Kartu Digital Reservasi (QR Code kode_booking + Estimasi Jam) -->
+            <div class="card patient-card-pad" id="digitalCard" style="display:none;max-width:480px;margin-bottom:18px;">
+                <div style="border:2px solid #0f766e;border-radius:12px;padding:20px;text-align:center;">
+                    <div style="font-size:12px;font-weight:700;color:#0f766e;text-transform:uppercase;">Kartu Digital Reservasi E-Pasien</div>
+                    <h3 id="cardKodeBooking" style="margin:6px 0;font-size:24px;">-</h3>
+                    <div id="cardQrBox" style="display:flex;justify-content:center;margin:12px 0;"></div>
+                    <div id="cardDetails" style="font-size:13px;color:#334155;text-align:left;background:#f8fafc;padding:12px;border-radius:8px;"></div>
+                    <div class="patient-action-group" style="margin-top:12px;justify-content:center;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨 Cetak Kartu</button>
+                        <a href="<?= base_url('e-pasien/status') ?>" class="btn btn-primary btn-sm">Cek / Batalkan Reservasi</a>
+                    </div>
                 </div>
             </div>
-        <?php endif; ?>
 
-        <div class="form-field">
-            <label for="portalPenjamin">1. Penjamin / Cara Bayar *</label>
-            <select id="portalPenjamin" class="select">
-                <?php foreach ($penjamins as $pen): ?>
-                    <option value="<?= esc((string) $pen['id']) ?>"
-                            data-batas="<?= esc((string) $pen['batas_hari_daftar']) ?>"
-                            data-jenis="<?= esc($pen['tipe_penjamin'] ?? $pen['jenis_penjamin'] ?? 'UMUM') ?>">
-                        <?= esc($pen['nama_penjamin']) ?> (Maks H-<?= esc((string) $pen['batas_hari_daftar']) ?>)
-                    </option>
-                <?php endforeach; ?>
-            </select>
+            <div id="slotsGrid" class="stats-grid patient-card-grid"></div>
         </div>
 
-        <div class="form-field">
-            <label for="portalTanggal">2. Tanggal Periksa *</label>
-            <input type="date" id="portalTanggal" class="input" value="<?= esc($today) ?>" min="<?= esc($today) ?>">
-            <span id="batasHint" style="font-size:12px;color:#0f766e;"></span>
-        </div>
+        <div class="card patient-card-pad patient-priority-1 patient-sticky-panel">
+            <div class="form-grid patient-form-grid">
+                <?php if (! $isPasienRole): ?>
+                    <div class="form-field full patient-form-full">
+                        <label for="portalPasienSearch">Pasien (Preview Mode <?= esc($currentUser['kode_role'] ?? '') ?> — Cari No. RM / Nama)</label>
+                        <input type="text" id="portalPasienSearch" class="input" placeholder="Ketik minimal 2 huruf, misal: Siti">
+                        <select id="portalPasienId" class="select" style="margin-top:6px;">
+                            <option value="">-- Pilih Pasien --</option>
+                        </select>
+                    </div>
+                <?php else: ?>
+                    <div class="form-field full patient-form-full">
+                        <div class="alert alert-success" style="margin:0;">
+                            Terhubung sebagai pasien: <strong><?= esc($currentUser['nama_lengkap'] ?? '') ?></strong>
+                            (ID Rekam Medis: #<?= esc((string) ($currentUser['pasien_id'] ?? '-')) ?>)
+                        </div>
+                    </div>
+                <?php endif; ?>
 
-        <div class="form-field">
-            <label for="portalZona">3. Zona Layanan</label>
-            <select id="portalZona" class="select">
-                <option value="">Semua Zona</option>
-                <option value="1">Zona 1 (Mata, THT, Saraf, Gigi, Kebidanan, Onkologi)</option>
-                <option value="2">Zona 2 (Penyakit Dalam, Paru, Jantung)</option>
-            </select>
-        </div>
+                <div class="form-field patient-form-full">
+                    <label for="portalPenjamin">1. Penjamin / Cara Bayar *</label>
+                    <select id="portalPenjamin" class="select">
+                        <?php foreach ($penjamins as $pen): ?>
+                            <option value="<?= esc((string) $pen['id']) ?>"
+                                    data-batas="<?= esc((string) $pen['batas_hari_daftar']) ?>"
+                                    data-jenis="<?= esc($pen['tipe_penjamin'] ?? $pen['jenis_penjamin'] ?? 'UMUM') ?>">
+                                <?= esc($pen['nama_penjamin']) ?> (Maks H-<?= esc((string) $pen['batas_hari_daftar']) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
 
-        <div class="form-field">
-            <label for="portalPoli">4. Poliklinik Tujuan</label>
-            <select id="portalPoli" class="select">
-                <option value="">Semua Poliklinik</option>
-                <?php foreach ($polis as $p): ?>
-                    <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (Zona <?= esc((string) $p['zona_layanan']) ?>)</option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-    </div>
+                <div class="form-field patient-form-full">
+                    <label for="portalTanggal">2. Tanggal Periksa *</label>
+                    <input type="date" id="portalTanggal" class="input" value="<?= esc($today) ?>" min="<?= esc($today) ?>">
+                    <span id="batasHint" style="font-size:12px;color:#0f766e;"></span>
+                </div>
 
-    <button type="button" id="btnLoadSlots" class="btn btn-primary" style="margin-top:6px;">
-        🔍 Tampilkan Jadwal &amp; Sisa Kuota Real-Time
-    </button>
-</div>
+                <div class="form-field patient-form-full">
+                    <label for="portalZona">3. Zona Layanan</label>
+                    <select id="portalZona" class="select">
+                        <option value="">Semua Zona</option>
+                        <option value="1">Zona 1 (Mata, THT, Saraf, Gigi, Kebidanan, Onkologi)</option>
+                        <option value="2">Zona 2 (Penyakit Dalam, Paru, Jantung)</option>
+                    </select>
+                </div>
 
-<div id="slotWindowAlert" class="alert alert-danger" style="display:none;"></div>
+                <div class="form-field patient-form-full">
+                    <label for="portalPoli">4. Poliklinik Tujuan</label>
+                    <select id="portalPoli" class="select">
+                        <option value="">Semua Poliklinik</option>
+                        <?php foreach ($polis as $p): ?>
+                            <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (Zona <?= esc((string) $p['zona_layanan']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
 
-<div id="slotsGrid" class="stats-grid"></div>
-
-<!-- Kartu Digital Reservasi (QR Code kode_booking + Estimasi Jam) -->
-<div class="card" id="digitalCard" style="display:none;max-width:480px;margin-top:18px;">
-    <div style="border:2px solid #0f766e;border-radius:12px;padding:20px;text-align:center;">
-        <div style="font-size:12px;font-weight:700;color:#0f766e;text-transform:uppercase;">Kartu Digital Reservasi E-Pasien</div>
-        <h3 id="cardKodeBooking" style="margin:6px 0;font-size:24px;">-</h3>
-        <div id="cardQrBox" style="display:flex;justify-content:center;margin:12px 0;"></div>
-        <div id="cardDetails" style="font-size:13px;color:#334155;text-align:left;background:#f8fafc;padding:12px;border-radius:8px;"></div>
-        <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨 Cetak Kartu</button>
-            <a href="<?= base_url('e-pasien/status') ?>" class="btn btn-primary btn-sm">Cek / Batalkan Reservasi</a>
+            <div class="patient-action-group" style="margin-top:6px;">
+                <button type="button" id="btnLoadSlots" class="btn btn-primary patient-btn-mobile-full" style="width:100%;">
+                    🔍 Tampilkan Jadwal &amp; Sisa Kuota Real-Time
+                </button>
+            </div>
         </div>
     </div>
 </div>

@@ -44,6 +44,8 @@ class PasienController extends BaseAdminApiController
             return $this->jsonError('Data pasien tidak ditemukan.', 404);
         }
 
+        $row['is_darurat_bayi'] = ($row['nik'] ?? null) === null || trim((string) $row['nik']) === '';
+
         return $this->jsonSuccess(['data' => $row]);
     }
 
@@ -60,17 +62,15 @@ class PasienController extends BaseAdminApiController
         }
 
         $data = [
-            'nik'             => $nik,
-            'no_bpjs'         => trim((string) ($raw['no_bpjs'] ?? '')) ?: null,
-            'ihs_patient_id'  => trim((string) ($raw['ihs_patient_id'] ?? '')) ?: null,
-            'nama_lengkap'    => trim((string) ($raw['nama_lengkap'] ?? '')),
-            'tempat_lahir'    => trim((string) ($raw['tempat_lahir'] ?? '')) ?: null,
-            'tgl_lahir'       => trim((string) ($raw['tgl_lahir'] ?? '')) ?: null,
-            'jenis_kelamin'   => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? 'U'))),
-            'no_hp'           => trim((string) ($raw['no_hp'] ?? '')) ?: null,
-            'alamat'          => trim((string) ($raw['alamat'] ?? '')) ?: null,
-            'is_darurat_bayi' => $isDaruratBayi,
-            'status_pasien'   => 'AKTIF',
+            'nik'            => $nik,
+            'no_bpjs'        => trim((string) ($raw['no_bpjs'] ?? '')) ?: null,
+            'ihs_patient_id' => trim((string) ($raw['ihs_patient_id'] ?? '')) ?: null,
+            'nama_lengkap'   => trim((string) ($raw['nama_lengkap'] ?? '')),
+            'tgl_lahir'      => trim((string) ($raw['tgl_lahir'] ?? '')) ?: null,
+            'jenis_kelamin'  => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? 'U'))),
+            'no_hp'          => trim((string) ($raw['no_hp'] ?? '')) ?: null,
+            'alamat'         => trim((string) ($raw['alamat'] ?? '')) ?: null,
+            'status_pasien'  => 'AKTIF',
         ];
 
         $rules = [
@@ -105,9 +105,12 @@ class PasienController extends BaseAdminApiController
 
         $db->transCommit();
 
+        $saved                    = $model->find($id);
+        $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
+
         return $this->jsonSuccess([
             'message' => 'Pasien baru berhasil didaftarkan dengan No. RM ' . $data['no_rm'] . '.',
-            'data'    => $model->find($id),
+            'data'    => $saved,
         ], 201);
     }
 
@@ -126,7 +129,7 @@ class PasienController extends BaseAdminApiController
         $raw           = $this->getPayload();
         $isDaruratBayi = array_key_exists('is_darurat_bayi', $raw)
             ? $this->toBool($raw['is_darurat_bayi'])
-            : $this->toBool($existing['is_darurat_bayi']);
+            : (($existing['nik'] ?? null) === null || trim((string) $existing['nik']) === '');
         $nik = array_key_exists('nik', $raw)
             ? (trim((string) $raw['nik']) ?: null)
             : ($existing['nik'] ?? null);
@@ -138,16 +141,14 @@ class PasienController extends BaseAdminApiController
         }
 
         $data = [
-            'nik'             => $nik,
-            'no_bpjs'         => array_key_exists('no_bpjs', $raw) ? (trim((string) $raw['no_bpjs']) ?: null) : $existing['no_bpjs'],
-            'ihs_patient_id'  => array_key_exists('ihs_patient_id', $raw) ? (trim((string) $raw['ihs_patient_id']) ?: null) : $existing['ihs_patient_id'],
-            'nama_lengkap'    => trim((string) ($raw['nama_lengkap'] ?? $existing['nama_lengkap'])),
-            'tempat_lahir'    => array_key_exists('tempat_lahir', $raw) ? (trim((string) $raw['tempat_lahir']) ?: null) : $existing['tempat_lahir'],
-            'tgl_lahir'       => array_key_exists('tgl_lahir', $raw) ? (trim((string) $raw['tgl_lahir']) ?: null) : $existing['tgl_lahir'],
-            'jenis_kelamin'   => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? $existing['jenis_kelamin']))),
-            'no_hp'           => array_key_exists('no_hp', $raw) ? (trim((string) $raw['no_hp']) ?: null) : $existing['no_hp'],
-            'alamat'          => array_key_exists('alamat', $raw) ? (trim((string) $raw['alamat']) ?: null) : $existing['alamat'],
-            'is_darurat_bayi' => $isDaruratBayi,
+            'nik'            => $nik,
+            'no_bpjs'        => array_key_exists('no_bpjs', $raw) ? (trim((string) $raw['no_bpjs']) ?: null) : $existing['no_bpjs'],
+            'ihs_patient_id' => array_key_exists('ihs_patient_id', $raw) ? (trim((string) $raw['ihs_patient_id']) ?: null) : $existing['ihs_patient_id'],
+            'nama_lengkap'   => trim((string) ($raw['nama_lengkap'] ?? $existing['nama_lengkap'])),
+            'tgl_lahir'      => array_key_exists('tgl_lahir', $raw) ? (trim((string) $raw['tgl_lahir']) ?: null) : $existing['tgl_lahir'],
+            'jenis_kelamin'  => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? $existing['jenis_kelamin']))),
+            'no_hp'          => array_key_exists('no_hp', $raw) ? (trim((string) $raw['no_hp']) ?: null) : $existing['no_hp'],
+            'alamat'         => array_key_exists('alamat', $raw) ? (trim((string) $raw['alamat']) ?: null) : $existing['alamat'],
         ];
 
         $rules = [
@@ -168,10 +169,12 @@ class PasienController extends BaseAdminApiController
         }
 
         $model->update($id, $data);
+        $saved                    = $model->find($id);
+        $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
 
         return $this->jsonSuccess([
             'message' => 'Data pasien berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $saved,
         ]);
     }
 
@@ -189,10 +192,12 @@ class PasienController extends BaseAdminApiController
 
         $newStatus = ($existing['status_pasien'] ?? 'AKTIF') === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
         $model->update($id, ['status_pasien' => $newStatus]);
+        $saved                    = $model->find($id);
+        $saved['is_darurat_bayi'] = ($saved['nik'] ?? null) === null || trim((string) $saved['nik']) === '';
 
         return $this->jsonSuccess([
             'message' => 'Status pasien diubah menjadi ' . $newStatus . '.',
-            'data'    => $model->find($id),
+            'data'    => $saved,
         ]);
     }
 }

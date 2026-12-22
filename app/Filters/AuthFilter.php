@@ -31,7 +31,8 @@ class AuthFilter implements FilterInterface
 
         // Verifikasi akun masih aktif di database
         $dbUser = (new UserModel())->findSafeById((int) $user['id']);
-        if (! $dbUser || ! $dbUser['is_active']) {
+        $isActive = $dbUser ? (bool) ($dbUser['status_aktif'] ?? false) : false;
+        if (! $dbUser || ! $isActive) {
             $session->destroy();
 
             return $this->unauthenticatedResponse($request, 'Akun tidak aktif atau telah dinonaktifkan.');

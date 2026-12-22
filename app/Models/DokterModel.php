@@ -12,16 +12,15 @@ class DokterModel extends Model
     protected $table         = 'dokter';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
-        'kode_dokter',
+        'kode_dokter_rs',
+        'kode_dokter_bpjs',
+        'ihs_practitioner_id',
         'nama_dokter',
         'spesialisasi',
-        'poliklinik_id',
-        'kode_bpjs_hfis',
-        'ihs_practitioner_id',
         'no_sip',
         'status_aktif',
     ];
@@ -34,28 +33,25 @@ class DokterModel extends Model
     public function getPaginatedList(array $params): array
     {
         $builder = $this->db->table('dokter')
-            ->select('dokter.*, poliklinik.kode_poli, poliklinik.nama_poli, poliklinik.zona_layanan')
-            ->join('poliklinik', 'poliklinik.id = dokter.poliklinik_id', 'left');
+            ->select('dokter.id, dokter.kode_dokter_rs, dokter.kode_dokter_rs AS kode_dokter, dokter.kode_dokter_bpjs, dokter.kode_dokter_bpjs AS kode_bpjs_hfis, dokter.ihs_practitioner_id, dokter.nama_dokter, dokter.spesialisasi, dokter.no_sip, dokter.status_aktif');
 
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['dokter.kode_dokter', 'dokter.nama_dokter', 'dokter.spesialisasi', 'dokter.kode_bpjs_hfis', 'dokter.ihs_practitioner_id', 'dokter.no_sip'],
+            ['dokter.kode_dokter_rs', 'dokter.nama_dokter', 'dokter.spesialisasi', 'dokter.kode_dokter_bpjs', 'dokter.ihs_practitioner_id', 'dokter.no_sip'],
             [
-                'id'           => 'dokter.id',
-                'kode_dokter'  => 'dokter.kode_dokter',
-                'nama_dokter'  => 'dokter.nama_dokter',
-                'spesialisasi' => 'dokter.spesialisasi',
-                'status_aktif' => 'dokter.status_aktif',
-                'created_at'   => 'dokter.created_at',
+                'id'             => 'dokter.id',
+                'kode_dokter'    => 'dokter.kode_dokter_rs',
+                'kode_dokter_rs' => 'dokter.kode_dokter_rs',
+                'nama_dokter'    => 'dokter.nama_dokter',
+                'spesialisasi'   => 'dokter.spesialisasi',
+                'status_aktif'   => 'dokter.status_aktif',
             ],
             [
-                'poli_id' => ['column' => 'dokter.poliklinik_id', 'type' => 'int'],
-                'status'  => ['column' => 'dokter.status_aktif', 'type' => 'bool'],
+                'status' => ['column' => 'dokter.status_aktif', 'type' => 'bool'],
             ],
             'nama_dokter',
-            'asc',
-            'dokter.created_at'
+            'asc'
         );
 
         $result['data'] = $this->normalizeBooleans($result['data'], ['status_aktif']);

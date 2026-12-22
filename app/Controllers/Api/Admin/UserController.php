@@ -29,24 +29,18 @@ class UserController extends BaseAdminApiController
 
         $input = [
             'username'     => strtolower(trim((string) ($raw['username'] ?? ''))),
-            'email'        => trim((string) ($raw['email'] ?? '')) ?: null,
             'nama_lengkap' => trim((string) ($raw['nama_lengkap'] ?? '')),
             'role_id'      => (int) ($raw['role_id'] ?? 0),
-            'no_hp'        => trim((string) ($raw['no_hp'] ?? '')) ?: null,
             'password'     => (string) ($raw['password'] ?? ''),
-            'is_active'    => array_key_exists('is_active', $raw) ? $this->toBool($raw['is_active']) : true,
+            'status_aktif' => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : true,
         ];
 
         $rules = [
             'username'     => 'required|min_length[3]|max_length[60]|alpha_dash|is_unique[users.username]',
             'nama_lengkap' => 'required|max_length[150]',
             'role_id'      => 'required|integer|is_not_unique[roles.id]',
-            'no_hp'        => 'permit_empty|max_length[20]',
             'password'     => 'required|min_length[8]|max_length[128]',
         ];
-        if ($input['email'] !== null) {
-            $rules['email'] = 'valid_email|max_length[120]|is_unique[users.email]';
-        }
 
         $validation = Services::validation();
         $validation->setRules($rules);
@@ -59,11 +53,9 @@ class UserController extends BaseAdminApiController
         $id    = $model->insert([
             'role_id'       => $input['role_id'],
             'username'      => $input['username'],
-            'email'         => $input['email'],
             'nama_lengkap'  => $input['nama_lengkap'],
             'password_hash' => password_hash($input['password'], PASSWORD_ARGON2ID),
-            'no_hp'         => $input['no_hp'],
-            'is_active'     => $input['is_active'],
+            'status_aktif'  => $input['status_aktif'],
         ], true);
 
         return $this->jsonSuccess([
@@ -85,16 +77,14 @@ class UserController extends BaseAdminApiController
 
         $input = [
             'username'     => strtolower(trim((string) ($raw['username'] ?? $existing['username']))),
-            'email'        => array_key_exists('email', $raw) ? (trim((string) $raw['email']) ?: null) : $existing['email'],
             'nama_lengkap' => trim((string) ($raw['nama_lengkap'] ?? $existing['nama_lengkap'])),
             'role_id'      => (int) ($raw['role_id'] ?? $existing['role_id']),
-            'no_hp'        => array_key_exists('no_hp', $raw) ? (trim((string) $raw['no_hp']) ?: null) : $existing['no_hp'],
-            'is_active'    => array_key_exists('is_active', $raw) ? $this->toBool($raw['is_active']) : $existing['is_active'],
+            'status_aktif' => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : (bool) $existing['status_aktif'],
         ];
 
         // Cegah admin menonaktifkan atau menurunkan role akunnya sendiri
         if ((int) ($currentUser['id'] ?? 0) === $id) {
-            if (! $input['is_active']) {
+            if (! $input['status_aktif']) {
                 return $this->jsonError('Anda tidak dapat menonaktifkan akun Anda sendiri.', 422);
             }
             if ((int) $existing['role_id'] !== $input['role_id']) {
@@ -106,11 +96,7 @@ class UserController extends BaseAdminApiController
             'username'     => "required|min_length[3]|max_length[60]|alpha_dash|is_unique[users.username,id,{$id}]",
             'nama_lengkap' => 'required|max_length[150]',
             'role_id'      => 'required|integer|is_not_unique[roles.id]',
-            'no_hp'        => 'permit_empty|max_length[20]',
         ];
-        if ($input['email'] !== null) {
-            $rules['email'] = "valid_email|max_length[120]|is_unique[users.email,id,{$id}]";
-        }
 
         $validation = Services::validation();
         $validation->setRules($rules);
@@ -141,11 +127,11 @@ class UserController extends BaseAdminApiController
         }
 
         $payload   = $this->getPayload();
-        $newStatus = array_key_exists('is_active', $payload)
-            ? $this->toBool($payload['is_active'])
-            : ! $existing['is_active'];
+        $newStatus = array_key_exists('status_aktif', $payload)
+            ? $this->toBool($payload['status_aktif'])
+            : ! (bool) $existing['status_aktif'];
 
-        $model->update($id, ['is_active' => $newStatus]);
+        $model->update($id, ['status_aktif' => $newStatus]);
 
         return $this->jsonSuccess([
             'message' => 'Status pengguna berhasil diubah.',

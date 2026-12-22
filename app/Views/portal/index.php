@@ -37,7 +37,7 @@ $isPasienRole = strtoupper((string) ($currentUser['kode_role'] ?? '')) === 'PASI
                 <?php foreach ($penjamins as $pen): ?>
                     <option value="<?= esc((string) $pen['id']) ?>"
                             data-batas="<?= esc((string) $pen['batas_hari_daftar']) ?>"
-                            data-jenis="<?= esc($pen['jenis_penjamin']) ?>">
+                            data-jenis="<?= esc($pen['tipe_penjamin'] ?? $pen['jenis_penjamin'] ?? 'UMUM') ?>">
                         <?= esc($pen['nama_penjamin']) ?> (Maks H-<?= esc((string) $pen['batas_hari_daftar']) ?>)
                     </option>
                 <?php endforeach; ?>

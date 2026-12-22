@@ -39,7 +39,7 @@
                     <th class="sortable" data-sort="kode_role">Role (RBAC) ⇅</th>
                     <th>Kontak</th>
                     <th>Login Terakhir</th>
-                    <th class="sortable" data-sort="is_active">Status ⇅</th>
+                    <th class="sortable" data-sort="status_aktif">Status ⇅</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -98,7 +98,7 @@
                     </div>
                     <div class="form-field full">
                         <div class="checkbox-row">
-                            <input type="checkbox" id="is_active" checked> <label for="is_active" style="margin:0;">Akun Aktif</label>
+                            <input type="checkbox" id="status_aktif" checked> <label for="status_aktif" style="margin:0;">Akun Aktif</label>
                         </div>
                     </div>
                 </div>
@@ -150,7 +150,7 @@ const table = SimrsAdmin.createServerTable({
     searchSelector: '#searchInput',
     perPageSelector: '#perPageSelect',
     filterSelectors: { role_id: '#filterRole', status: '#filterStatus' },
-    defaultSort: 'created_at',
+    defaultSort: 'id',
     defaultDir: 'desc',
     colCount: 7,
     renderRow: (row) => {
@@ -166,11 +166,11 @@ const table = SimrsAdmin.createServerTable({
                     <div style="font-size:12px;color:#64748b;">${esc(row.no_hp || '-')}</div>
                 </td>
                 <td style="font-size:12px;color:#64748b;">${esc(row.last_login_at || 'Belum pernah')}</td>
-                <td><span class="badge ${row.is_active ? 'badge-success' : 'badge-danger'}">${row.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+                <td><span class="badge ${row.status_aktif ? 'badge-success' : 'badge-danger'}">${row.status_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td>
                     <button class="btn btn-outline btn-sm" onclick="editRow(${Number(row.id)})">Ubah</button>
                     <button class="btn btn-outline btn-sm" onclick="openPw(${Number(row.id)})">Reset Sandi</button>
-                    ${isSelf ? '' : `<button class="btn btn-outline btn-sm" onclick="toggleRow(${Number(row.id)})">${row.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
+                    ${isSelf ? '' : `<button class="btn btn-outline btn-sm" onclick="toggleRow(${Number(row.id)})">${row.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
                 </td>
             </tr>
         `;
@@ -191,7 +191,7 @@ document.getElementById('btnAdd').addEventListener('click', () => {
     document.getElementById('fieldId').value = '';
     document.getElementById('passwordFieldWrap').style.display = 'flex';
     document.getElementById('password').required = true;
-    document.getElementById('is_active').checked = true;
+    document.getElementById('status_aktif').checked = true;
     document.getElementById('formModal').classList.add('open');
 });
 
@@ -205,7 +205,7 @@ window.editRow = (id) => {
     document.getElementById('nama_lengkap').value = r.nama_lengkap;
     document.getElementById('email').value = r.email || '';
     document.getElementById('no_hp').value = r.no_hp || '';
-    document.getElementById('is_active').checked = !!r.is_active;
+    document.getElementById('status_aktif').checked = !!r.status_aktif;
     document.getElementById('passwordFieldWrap').style.display = 'none';
     document.getElementById('password').required = false;
     document.getElementById('formModal').classList.add('open');
@@ -239,7 +239,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         nama_lengkap: document.getElementById('nama_lengkap').value,
         email: document.getElementById('email').value,
         no_hp: document.getElementById('no_hp').value,
-        is_active: document.getElementById('is_active').checked,
+        status_aktif: document.getElementById('status_aktif').checked,
     };
     if (!id) {
         body.password = document.getElementById('password').value;

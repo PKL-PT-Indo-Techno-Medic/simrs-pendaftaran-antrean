@@ -16,14 +16,10 @@ class UserModel extends Model
 
     protected $allowedFields = [
         'role_id',
-        'pasien_id',
         'username',
-        'email',
         'password_hash',
         'nama_lengkap',
-        'no_hp',
         'status_aktif',
-        'is_active',
         'last_login_at',
     ];
 
@@ -68,31 +64,36 @@ class UserModel extends Model
     public function getPaginatedList(array $params): array
     {
         $builder = $this->db->table('users')
-            ->select('users.id, users.role_id, users.username, users.email, users.nama_lengkap, users.no_hp, users.is_active, users.last_login_at, users.created_at, users.updated_at, roles.kode_role, roles.nama_role')
+            ->select('users.id, users.role_id, users.username, users.nama_lengkap, users.status_aktif, users.last_login_at, roles.kode_role, roles.nama_role')
             ->join('roles', 'roles.id = users.role_id', 'inner');
 
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['users.username', 'users.nama_lengkap', 'users.email', 'roles.kode_role'],
+            ['users.username', 'users.nama_lengkap', 'roles.kode_role'],
             [
                 'id'           => 'users.id',
                 'username'     => 'users.username',
                 'nama_lengkap' => 'users.nama_lengkap',
                 'kode_role'    => 'roles.kode_role',
-                'is_active'    => 'users.is_active',
-                'created_at'   => 'users.created_at',
+                'status_aktif' => 'users.status_aktif',
+                'is_active'    => 'users.status_aktif',
             ],
             [
                 'role_id' => ['column' => 'users.role_id', 'type' => 'int'],
-                'status'  => ['column' => 'users.is_active', 'type' => 'bool'],
+                'status'  => ['column' => 'users.status_aktif', 'type' => 'bool'],
             ],
-            'created_at',
-            'desc',
-            'users.created_at'
+            'id',
+            'desc'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['is_active']);
+        foreach ($result['data'] as &$row) {
+            $rawActive           = $row['status_aktif'] ?? $row['is_active'] ?? false;
+            $isActiveBool        = $this->parseFilterBool($rawActive) ?? false;
+            $row['status_aktif'] = $isActiveBool;
+            $row['is_active']    = $isActiveBool;
+        }
+        unset($row);
 
         return $result;
     }
@@ -113,7 +114,10 @@ class UserModel extends Model
             return null;
         }
 
-        $row['is_active'] = $this->parseFilterBool($row['is_active']) ?? false;
+        $rawActive           = $row['status_aktif'] ?? $row['is_active'] ?? false;
+        $isActiveBool        = $this->parseFilterBool($rawActive) ?? false;
+        $row['status_aktif'] = $isActiveBool;
+        $row['is_active']    = $isActiveBool; // Alias kompatibilitas untuk Web UI Dev 2
 
         return $row;
     }
@@ -124,7 +128,7 @@ class UserModel extends Model
     public function findSafeById(int $id): ?array
     {
         $row = $this->db->table('users')
-            ->select('users.id, users.role_id, users.pasien_id, users.username, users.email, users.nama_lengkap, users.no_hp, users.is_active, users.last_login_at, users.created_at, users.updated_at, roles.kode_role, roles.nama_role')
+            ->select('users.id, users.role_id, users.username, users.nama_lengkap, users.status_aktif, users.last_login_at, roles.kode_role, roles.nama_role')
             ->join('roles', 'roles.id = users.role_id', 'inner')
             ->where('users.id', $id)
             ->get()
@@ -134,7 +138,10 @@ class UserModel extends Model
             return null;
         }
 
-        $row['is_active'] = $this->parseFilterBool($row['is_active']) ?? false;
+        $rawActive           = $row['status_aktif'] ?? $row['is_active'] ?? false;
+        $isActiveBool        = $this->parseFilterBool($rawActive) ?? false;
+        $row['status_aktif'] = $isActiveBool;
+        $row['is_active']    = $isActiveBool; // Alias kompatibilitas untuk Web UI Dev 2
 
         return $row;
     }

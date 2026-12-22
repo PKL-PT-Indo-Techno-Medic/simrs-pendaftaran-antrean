@@ -27,7 +27,7 @@ class MasterS3Seeder extends Seeder
                 'nama_lengkap'  => 'Terminal APM Lobi Utama',
                 'password_hash' => password_hash('ApmSimrs#2026', PASSWORD_ARGON2ID),
                 'no_hp'         => null,
-                'is_active'     => true,
+                'status_aktif'  => true,
                 'created_at'    => $now,
                 'updated_at'    => $now,
             ]);

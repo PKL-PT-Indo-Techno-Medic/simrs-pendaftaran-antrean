@@ -21,13 +21,13 @@ class LoketPageController extends BaseController
     public function admisi(): string
     {
         $lokets = (new LoketAdmisiModel())
-            ->where('status_aktif', true)
+            ->where('status_buka', true)
             ->orderBy('zona_layanan', 'ASC')
             ->orderBy('kode_loket', 'ASC')
             ->findAll();
 
         $jadwals = (new JadwalDokterModel())
-            ->select('jadwal_dokter.id, jadwal_dokter.hari_minggu, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, dokter.nama_dokter, poliklinik.nama_poli, poliklinik.zona_layanan')
+            ->select('jadwal_dokter.id, jadwal_dokter.hari_ke AS hari_minggu, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, dokter.nama_dokter, poliklinik.nama_poli, poliklinik.zona_layanan')
             ->join('dokter', 'dokter.id = jadwal_dokter.dokter_id', 'inner')
             ->join('poliklinik', 'poliklinik.id = jadwal_dokter.poliklinik_id', 'inner')
             ->where('jadwal_dokter.status_aktif', true)
@@ -36,7 +36,6 @@ class LoketPageController extends BaseController
             ->findAll();
 
         $penjamins = (new PenjaminModel())
-            ->where('status_aktif', true)
             ->orderBy('id', 'ASC')
             ->findAll();
 

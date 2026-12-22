@@ -12,17 +12,15 @@ class PenjaminModel extends Model
     protected $table         = 'penjamin';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
         'kode_penjamin',
         'nama_penjamin',
-        'jenis_penjamin',
+        'tipe_penjamin',
         'batas_hari_daftar',
-        'is_vclaim',
-        'is_antrol',
-        'status_aktif',
+        'wajib_bridging_vclaim',
     ];
 
     /**
@@ -32,32 +30,32 @@ class PenjaminModel extends Model
      */
     public function getPaginatedList(array $params): array
     {
-        $builder = $this->db->table('penjamin');
+        $builder = $this->db->table('penjamin')
+            ->select('penjamin.id, penjamin.kode_penjamin, penjamin.nama_penjamin, penjamin.tipe_penjamin, penjamin.tipe_penjamin AS jenis_penjamin, penjamin.batas_hari_daftar, penjamin.wajib_bridging_vclaim, penjamin.wajib_bridging_vclaim AS is_vclaim');
 
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['penjamin.kode_penjamin', 'penjamin.nama_penjamin', 'penjamin.jenis_penjamin'],
+            ['penjamin.kode_penjamin', 'penjamin.nama_penjamin', 'penjamin.tipe_penjamin'],
             [
                 'id'                => 'penjamin.id',
                 'kode_penjamin'     => 'penjamin.kode_penjamin',
                 'nama_penjamin'     => 'penjamin.nama_penjamin',
-                'jenis_penjamin'    => 'penjamin.jenis_penjamin',
+                'tipe_penjamin'     => 'penjamin.tipe_penjamin',
+                'jenis_penjamin'    => 'penjamin.tipe_penjamin',
                 'batas_hari_daftar' => 'penjamin.batas_hari_daftar',
-                'status_aktif'      => 'penjamin.status_aktif',
-                'created_at'        => 'penjamin.created_at',
             ],
             [
-                'jenis_penjamin' => ['column' => 'penjamin.jenis_penjamin', 'type' => 'string'],
-                'is_vclaim'      => ['column' => 'penjamin.is_vclaim', 'type' => 'bool'],
-                'status'         => ['column' => 'penjamin.status_aktif', 'type' => 'bool'],
+                'tipe_penjamin'         => ['column' => 'penjamin.tipe_penjamin', 'type' => 'string'],
+                'jenis_penjamin'        => ['column' => 'penjamin.tipe_penjamin', 'type' => 'string'],
+                'wajib_bridging_vclaim' => ['column' => 'penjamin.wajib_bridging_vclaim', 'type' => 'bool'],
+                'is_vclaim'             => ['column' => 'penjamin.wajib_bridging_vclaim', 'type' => 'bool'],
             ],
             'id',
-            'asc',
-            'penjamin.created_at'
+            'asc'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['is_vclaim', 'is_antrol', 'status_aktif']);
+        $result['data'] = $this->normalizeBooleans($result['data'], ['wajib_bridging_vclaim', 'is_vclaim']);
 
         return $result;
     }

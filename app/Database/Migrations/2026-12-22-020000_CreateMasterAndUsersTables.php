@@ -46,7 +46,7 @@ class CreateMasterAndUsersTables extends Migration
                 'constraint' => 20,
                 'null'       => true,
             ],
-            'is_active' => [
+            'status_aktif' => [
                 'type'    => 'BOOLEAN',
                 'default' => true,
             ],
@@ -65,7 +65,7 @@ class CreateMasterAndUsersTables extends Migration
         ]);
         $this->forge->addKey('id', true);
         $this->forge->addKey('role_id');
-        $this->forge->addKey('is_active');
+        $this->forge->addKey('status_aktif');
         $this->forge->addForeignKey('role_id', 'roles', 'id', 'CASCADE', 'RESTRICT');
         $this->forge->createTable('users', true);
 

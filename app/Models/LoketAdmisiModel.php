@@ -12,7 +12,7 @@ class LoketAdmisiModel extends Model
     protected $table         = 'loket_admisi';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
@@ -20,8 +20,7 @@ class LoketAdmisiModel extends Model
         'nama_loket',
         'zona_layanan',
         'tipe_loket',
-        'lokasi_lantai',
-        'status_aktif',
+        'status_buka',
     ];
 
     /**
@@ -36,27 +35,25 @@ class LoketAdmisiModel extends Model
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['loket_admisi.kode_loket', 'loket_admisi.nama_loket', 'loket_admisi.lokasi_lantai'],
+            ['loket_admisi.kode_loket', 'loket_admisi.nama_loket'],
             [
                 'id'           => 'loket_admisi.id',
                 'kode_loket'   => 'loket_admisi.kode_loket',
                 'nama_loket'   => 'loket_admisi.nama_loket',
                 'zona_layanan' => 'loket_admisi.zona_layanan',
                 'tipe_loket'   => 'loket_admisi.tipe_loket',
-                'status_aktif' => 'loket_admisi.status_aktif',
-                'created_at'   => 'loket_admisi.created_at',
+                'status_buka'  => 'loket_admisi.status_buka',
             ],
             [
-                'zona_layanan' => ['column' => 'loket_admisi.zona_layanan', 'type' => 'int'],
+                'zona_layanan' => ['column' => 'loket_admisi.zona_layanan', 'type' => 'string'],
                 'tipe_loket'   => ['column' => 'loket_admisi.tipe_loket', 'type' => 'string'],
-                'status'       => ['column' => 'loket_admisi.status_aktif', 'type' => 'bool'],
+                'status'       => ['column' => 'loket_admisi.status_buka', 'type' => 'bool'],
             ],
             'zona_layanan',
-            'asc',
-            'loket_admisi.created_at'
+            'asc'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['status_aktif']);
+        $result['data'] = $this->normalizeBooleans($result['data'], ['status_buka']);
 
         return $result;
     }

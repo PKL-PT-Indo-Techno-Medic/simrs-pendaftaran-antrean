@@ -12,18 +12,15 @@ class SystemConfigModel extends Model
     protected $table         = 'system_configs';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
-        'config_key',
-        'config_group',
-        'config_label',
-        'config_value',
-        'value_type',
-        'deskripsi',
-        'is_editable',
         'updated_by',
+        'config_key',
+        'config_value',
+        'kategori',
+        'updated_at',
     ];
 
     /**
@@ -34,32 +31,28 @@ class SystemConfigModel extends Model
     public function getPaginatedList(array $params): array
     {
         $builder = $this->db->table('system_configs')
-            ->select('system_configs.*, users.username AS updated_by_username')
+            ->select('system_configs.*, system_configs.kategori AS config_group, users.username AS updated_by_username')
             ->join('users', 'users.id = system_configs.updated_by', 'left');
 
-        $result = $this->paginateQuery(
+        return $this->paginateQuery(
             $builder,
             $params,
-            ['system_configs.config_key', 'system_configs.config_label', 'system_configs.config_value', 'system_configs.deskripsi'],
+            ['system_configs.config_key', 'system_configs.config_value', 'system_configs.kategori'],
             [
                 'id'           => 'system_configs.id',
                 'config_key'   => 'system_configs.config_key',
-                'config_group' => 'system_configs.config_group',
-                'config_label' => 'system_configs.config_label',
+                'kategori'     => 'system_configs.kategori',
+                'config_group' => 'system_configs.kategori',
                 'updated_at'   => 'system_configs.updated_at',
             ],
             [
-                'config_group' => ['column' => 'system_configs.config_group', 'type' => 'string'],
-                'is_editable'  => ['column' => 'system_configs.is_editable', 'type' => 'bool'],
+                'kategori'     => ['column' => 'system_configs.kategori', 'type' => 'string'],
+                'config_group' => ['column' => 'system_configs.kategori', 'type' => 'string'],
             ],
-            'config_group',
+            'kategori',
             'asc',
             'system_configs.updated_at'
         );
-
-        $result['data'] = $this->normalizeBooleans($result['data'], ['is_editable']);
-
-        return $result;
     }
 
     public function getValue(string $key, ?string $default = null): ?string

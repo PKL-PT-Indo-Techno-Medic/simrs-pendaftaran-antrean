@@ -60,7 +60,7 @@ class PortalCatalogService
 
         $db      = Database::connect();
         $builder = $db->table('kuota_harian')
-            ->select('kuota_harian.*, jadwal_dokter.dokter_id, jadwal_dokter.poliklinik_id, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, jadwal_dokter.batas_tutup_menit, dokter.nama_dokter, dokter.spesialisasi, poliklinik.kode_poli, poliklinik.nama_poli, poliklinik.zona_layanan')
+            ->select('kuota_harian.*, jadwal_dokter.dokter_id, jadwal_dokter.poliklinik_id, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, jadwal_dokter.batas_tutup_menit, dokter.nama_dokter, dokter.spesialisasi, poliklinik.kode_poli_rs AS kode_poli, poliklinik.nama_poli, poliklinik.zona_layanan')
             ->join('jadwal_dokter', 'jadwal_dokter.id = kuota_harian.jadwal_dokter_id', 'inner')
             ->join('dokter', 'dokter.id = jadwal_dokter.dokter_id', 'inner')
             ->join('poliklinik', 'poliklinik.id = jadwal_dokter.poliklinik_id', 'inner')
@@ -70,32 +70,34 @@ class PortalCatalogService
             ->where('poliklinik.status_aktif', true);
 
         if ($zonaLayanan !== null && in_array($zonaLayanan, [1, 2], true)) {
-            $builder->where('poliklinik.zona_layanan', $zonaLayanan);
+            $builder->where('poliklinik.zona_layanan', 'ZONA_' . $zonaLayanan);
         }
         if ($poliId !== null && $poliId > 0) {
             $builder->where('poliklinik.id', $poliId);
         }
 
-        $rows   = $builder->orderBy('poliklinik.zona_layanan', 'ASC')->orderBy('poliklinik.nama_poli', 'ASC')->orderBy('jadwal_dokter.jam_mulai', 'ASC')->get()->getResultArray();
-        $isJkn  = strtoupper((string) $penjamin['jenis_penjamin']) === 'BPJS';
+        $rows    = $builder->orderBy('poliklinik.zona_layanan', 'ASC')->orderBy('poliklinik.nama_poli', 'ASC')->orderBy('jadwal_dokter.jam_mulai', 'ASC')->get()->getResultArray();
+        $tipePen = strtoupper((string) ($penjamin['tipe_penjamin'] ?? $penjamin['jenis_penjamin'] ?? 'UMUM'));
+        $isJkn   = $tipePen === 'BPJS';
         $isToday = $diffDays === 0;
         $nowTs   = time();
 
         $slots = [];
         foreach ($rows as $row) {
-            $maks     = $isJkn ? (int) $row['kuota_jkn_maks'] : (int) $row['kuota_non_jkn_maks'];
-            $terpakai = $isJkn ? (int) $row['kuota_jkn_terpakai'] : (int) $row['kuota_non_jkn_terpakai'];
-            $sisa     = max(0, $maks - $terpakai);
+            $maks       = $isJkn ? (int) ($row['kuota_maks_jkn'] ?? 0) : (int) ($row['kuota_maks_non_jkn'] ?? 0);
+            $terpakai   = $isJkn ? (int) ($row['kuota_terpakai_jkn'] ?? 0) : (int) ($row['kuota_terpakai_non_jkn'] ?? 0);
+            $statusSlot = (string) ($row['status_kuota'] ?? 'TUTUP');
+            $sisa       = max(0, $maks - $terpakai);
 
-            $cutoffMenit = (int) $row['batas_tutup_menit'];
+            $cutoffMenit  = (int) $row['batas_tutup_menit'];
             $jamSelesaiTs = strtotime($tglPeriksa . ' ' . $row['jam_selesai']);
             $cutoffTs     = $jamSelesaiTs !== false ? ($jamSelesaiTs - ($cutoffMenit * 60)) : null;
             $isCutoff     = $isToday && $cutoffTs !== null && $nowTs >= $cutoffTs;
 
-            $bisaDaftar = ($row['status_slot'] === 'BUKA') && $sisa > 0 && ! $isCutoff;
+            $bisaDaftar  = ($statusSlot === 'BUKA') && $sisa > 0 && ! $isCutoff;
             $alasanTutup = null;
-            if ($row['status_slot'] !== 'BUKA') {
-                $alasanTutup = 'Slot berstatus ' . $row['status_slot'];
+            if ($statusSlot !== 'BUKA') {
+                $alasanTutup = 'Slot berstatus ' . $statusSlot;
             } elseif ($sisa <= 0) {
                 $alasanTutup = 'Kuota penuh';
             } elseif ($isCutoff) {
@@ -103,9 +105,9 @@ class PortalCatalogService
             }
 
             // Estimasi jam dilayani (+10 menit per antrean berjalan)
-            $jamMulaiTs   = strtotime($tglPeriksa . ' ' . $row['jam_mulai']);
-            $estimasiTs   = $jamMulaiTs !== false ? min($jamSelesaiTs ?: $jamMulaiTs, $jamMulaiTs + ($terpakai * 600)) : null;
-            $estimasiJam  = $estimasiTs !== null ? date('H:i', $estimasiTs) : substr((string) $row['jam_mulai'], 0, 5);
+            $jamMulaiTs  = strtotime($tglPeriksa . ' ' . $row['jam_mulai']);
+            $estimasiTs  = $jamMulaiTs !== false ? min($jamSelesaiTs ?: $jamMulaiTs, $jamMulaiTs + ($terpakai * 600)) : null;
+            $estimasiJam = $estimasiTs !== null ? date('H:i', $estimasiTs) : substr((string) $row['jam_mulai'], 0, 5);
 
             $slots[] = [
                 'kuota_harian_id'  => (int) $row['id'],
@@ -114,7 +116,7 @@ class PortalCatalogService
                 'poliklinik_id'    => (int) $row['poliklinik_id'],
                 'kode_poli'        => $row['kode_poli'],
                 'nama_poli'        => $row['nama_poli'],
-                'zona_layanan'     => (int) $row['zona_layanan'],
+                'zona_layanan'     => $row['zona_layanan'],
                 'dokter_id'        => (int) $row['dokter_id'],
                 'nama_dokter'      => $row['nama_dokter'],
                 'spesialisasi'     => $row['spesialisasi'],
@@ -124,7 +126,7 @@ class PortalCatalogService
                 'kuota_maks'       => $maks,
                 'kuota_terpakai'   => $terpakai,
                 'sisa_kuota'       => $sisa,
-                'status_slot'      => $row['status_slot'],
+                'status_slot'      => $statusSlot,
                 'is_cutoff_h0'     => $isCutoff,
                 'bisa_daftar'      => $bisaDaftar,
                 'alasan_tutup'     => $alasanTutup,
@@ -140,7 +142,7 @@ class PortalCatalogService
                 'id'             => (int) $penjamin['id'],
                 'kode_penjamin'  => $penjamin['kode_penjamin'],
                 'nama_penjamin'  => $penjamin['nama_penjamin'],
-                'jenis_penjamin' => $penjamin['jenis_penjamin'],
+                'jenis_penjamin' => $tipePen,
             ],
             'slots'             => $slots,
         ];

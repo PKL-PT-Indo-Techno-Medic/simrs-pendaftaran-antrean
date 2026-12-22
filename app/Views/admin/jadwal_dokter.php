@@ -82,7 +82,7 @@
                         <select id="dokter_id" class="select" required>
                             <option value="">-- Pilih Dokter --</option>
                             <?php foreach ($dokterOptions as $d): ?>
-                                <option value="<?= esc((string) $d['id']) ?>"><?= esc($d['nama_dokter']) ?> (<?= esc($d['kode_dokter']) ?>)</option>
+                                <option value="<?= esc((string) $d['id']) ?>"><?= esc($d['nama_dokter']) ?> (<?= esc($d['kode_dokter_rs'] ?? $d['kode_dokter'] ?? '-') ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>

@@ -47,7 +47,8 @@ class AuthController extends BaseController
                 ->with('error', 'Username atau kata sandi tidak valid.');
         }
 
-        if (! $user['is_active']) {
+        $isActive = (bool) ($user['status_aktif'] ?? false);
+        if (! $isActive) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Akun Anda sedang dinonaktifkan. Hubungi Administrator.');

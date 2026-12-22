@@ -17,7 +17,7 @@ class PortalController extends BaseController
             'currentUser' => session()->get('user'),
             'activeMenu'  => 'portal',
             'rsNama'      => $cfg->getValue('rs_nama', 'RSUD Rujukan Daerah'),
-            'penjamins'   => (new PenjaminModel())->where('status_aktif', true)->orderBy('id', 'ASC')->findAll(),
+            'penjamins'   => (new PenjaminModel())->orderBy('id', 'ASC')->findAll(),
             'polis'       => (new PoliklinikModel())->getActiveOptions(),
             'today'       => date('Y-m-d'),
         ]);

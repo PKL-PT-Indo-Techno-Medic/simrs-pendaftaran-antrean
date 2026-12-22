@@ -12,19 +12,18 @@ class KuotaHarianModel extends Model
     protected $table         = 'kuota_harian';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
         'jadwal_dokter_id',
         'tgl_periksa',
-        'kuota_jkn_maks',
-        'kuota_jkn_terpakai',
-        'kuota_non_jkn_maks',
-        'kuota_non_jkn_terpakai',
+        'kuota_maks_jkn',
+        'kuota_terpakai_jkn',
+        'kuota_maks_non_jkn',
+        'kuota_terpakai_non_jkn',
         'nomor_urut_terakhir',
-        'status_slot',
-        'catatan',
+        'status_kuota',
     ];
 
     /**
@@ -35,7 +34,7 @@ class KuotaHarianModel extends Model
     public function getPaginatedList(array $params): array
     {
         $builder = $this->db->table('kuota_harian')
-            ->select('kuota_harian.*, jadwal_dokter.hari_minggu, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, jadwal_dokter.batas_tutup_menit, dokter.kode_dokter, dokter.nama_dokter, poliklinik.kode_poli, poliklinik.nama_poli, poliklinik.zona_layanan')
+            ->select('kuota_harian.*, kuota_harian.kuota_maks_jkn AS kuota_jkn_maks, kuota_harian.kuota_terpakai_jkn AS kuota_jkn_terpakai, kuota_harian.kuota_maks_non_jkn AS kuota_non_jkn_maks, kuota_harian.kuota_terpakai_non_jkn AS kuota_non_jkn_terpakai, kuota_harian.status_kuota AS status_slot, jadwal_dokter.hari_ke AS hari_minggu, jadwal_dokter.sesi, jadwal_dokter.jam_mulai, jadwal_dokter.jam_selesai, jadwal_dokter.batas_tutup_menit, dokter.kode_dokter_rs AS kode_dokter, dokter.nama_dokter, poliklinik.kode_poli_rs AS kode_poli, poliklinik.nama_poli, poliklinik.zona_layanan')
             ->join('jadwal_dokter', 'jadwal_dokter.id = kuota_harian.jadwal_dokter_id', 'inner')
             ->join('dokter', 'dokter.id = jadwal_dokter.dokter_id', 'inner')
             ->join('poliklinik', 'poliklinik.id = jadwal_dokter.poliklinik_id', 'inner');
@@ -43,21 +42,22 @@ class KuotaHarianModel extends Model
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['dokter.nama_dokter', 'poliklinik.nama_poli', 'poliklinik.kode_poli', 'kuota_harian.catatan'],
+            ['dokter.nama_dokter', 'poliklinik.nama_poli', 'poliklinik.kode_poli_rs'],
             [
-                'id'          => 'kuota_harian.id',
-                'tgl_periksa' => 'kuota_harian.tgl_periksa',
-                'sesi'        => 'jadwal_dokter.sesi',
-                'nama_poli'   => 'poliklinik.nama_poli',
-                'nama_dokter' => 'dokter.nama_dokter',
-                'status_slot' => 'kuota_harian.status_slot',
+                'id'           => 'kuota_harian.id',
+                'tgl_periksa'  => 'kuota_harian.tgl_periksa',
+                'sesi'         => 'jadwal_dokter.sesi',
+                'nama_poli'    => 'poliklinik.nama_poli',
+                'nama_dokter'  => 'dokter.nama_dokter',
+                'status_kuota' => 'kuota_harian.status_kuota',
+                'status_slot'  => 'kuota_harian.status_kuota',
             ],
             [
                 'poli_id'          => ['column' => 'jadwal_dokter.poliklinik_id', 'type' => 'int'],
                 'dokter_id'        => ['column' => 'jadwal_dokter.dokter_id', 'type' => 'int'],
                 'jadwal_dokter_id' => ['column' => 'kuota_harian.jadwal_dokter_id', 'type' => 'int'],
                 'sesi'             => ['column' => 'jadwal_dokter.sesi', 'type' => 'string'],
-                'status'           => ['column' => 'kuota_harian.status_slot', 'type' => 'string'],
+                'status'           => ['column' => 'kuota_harian.status_kuota', 'type' => 'string'],
             ],
             'tgl_periksa',
             'asc',
@@ -65,8 +65,8 @@ class KuotaHarianModel extends Model
         );
 
         foreach ($result['data'] as &$row) {
-            $row['sisa_jkn']     = max(0, (int) $row['kuota_jkn_maks'] - (int) $row['kuota_jkn_terpakai']);
-            $row['sisa_non_jkn'] = max(0, (int) $row['kuota_non_jkn_maks'] - (int) $row['kuota_non_jkn_terpakai']);
+            $row['sisa_jkn']     = max(0, (int) ($row['kuota_maks_jkn'] ?? 0) - (int) ($row['kuota_terpakai_jkn'] ?? 0));
+            $row['sisa_non_jkn'] = max(0, (int) ($row['kuota_maks_non_jkn'] ?? 0) - (int) ($row['kuota_terpakai_non_jkn'] ?? 0));
         }
         unset($row);
 

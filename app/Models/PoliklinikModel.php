@@ -12,17 +12,15 @@ class PoliklinikModel extends Model
     protected $table         = 'poliklinik';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $useTimestamps = true;
+    protected $useTimestamps = false;
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
     protected $allowedFields = [
-        'kode_poli',
+        'kode_poli_rs',
+        'kode_poli_bpjs',
+        'ihs_location_id',
         'nama_poli',
         'zona_layanan',
-        'kode_bpjs_hfis',
-        'ihs_location_id',
-        'sesi_pagi',
-        'sesi_sore',
         'status_aktif',
     ];
 
@@ -33,32 +31,30 @@ class PoliklinikModel extends Model
      */
     public function getPaginatedList(array $params): array
     {
-        $builder = $this->db->table('poliklinik');
+        $builder = $this->db->table('poliklinik')
+            ->select('poliklinik.id, poliklinik.kode_poli_rs, poliklinik.kode_poli_rs AS kode_poli, poliklinik.kode_poli_bpjs, poliklinik.kode_poli_bpjs AS kode_bpjs_hfis, poliklinik.ihs_location_id, poliklinik.nama_poli, poliklinik.zona_layanan, poliklinik.status_aktif');
 
         $result = $this->paginateQuery(
             $builder,
             $params,
-            ['poliklinik.kode_poli', 'poliklinik.nama_poli', 'poliklinik.kode_bpjs_hfis', 'poliklinik.ihs_location_id'],
+            ['poliklinik.kode_poli_rs', 'poliklinik.nama_poli', 'poliklinik.kode_poli_bpjs', 'poliklinik.ihs_location_id'],
             [
                 'id'           => 'poliklinik.id',
-                'kode_poli'    => 'poliklinik.kode_poli',
+                'kode_poli'    => 'poliklinik.kode_poli_rs',
+                'kode_poli_rs' => 'poliklinik.kode_poli_rs',
                 'nama_poli'    => 'poliklinik.nama_poli',
                 'zona_layanan' => 'poliklinik.zona_layanan',
                 'status_aktif' => 'poliklinik.status_aktif',
-                'created_at'   => 'poliklinik.created_at',
             ],
             [
-                'zona_layanan' => ['column' => 'poliklinik.zona_layanan', 'type' => 'int'],
+                'zona_layanan' => ['column' => 'poliklinik.zona_layanan', 'type' => 'string'],
                 'status'       => ['column' => 'poliklinik.status_aktif', 'type' => 'bool'],
-                'sesi_pagi'    => ['column' => 'poliklinik.sesi_pagi', 'type' => 'bool'],
-                'sesi_sore'    => ['column' => 'poliklinik.sesi_sore', 'type' => 'bool'],
             ],
             'zona_layanan',
-            'asc',
-            'poliklinik.created_at'
+            'asc'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['sesi_pagi', 'sesi_sore', 'status_aktif']);
+        $result['data'] = $this->normalizeBooleans($result['data'], ['status_aktif']);
 
         return $result;
     }
@@ -69,7 +65,7 @@ class PoliklinikModel extends Model
     public function getActiveOptions(): array
     {
         return $this->db->table('poliklinik')
-            ->select('id, kode_poli, nama_poli, zona_layanan')
+            ->select('id, kode_poli_rs, kode_poli_rs AS kode_poli, nama_poli, zona_layanan')
             ->where('status_aktif', true)
             ->orderBy('zona_layanan', 'ASC')
             ->orderBy('nama_poli', 'ASC')

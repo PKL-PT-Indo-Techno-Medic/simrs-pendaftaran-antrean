@@ -16,7 +16,7 @@ class LaporanController extends BaseController
             'activeMenu'      => 'laporan',
             'poliOptions'     => (new PoliklinikModel())->getActiveOptions(),
             'dokterOptions'   => (new DokterModel())->where('status_aktif', true)->orderBy('nama_dokter', 'ASC')->findAll(),
-            'penjaminOptions' => (new PenjaminModel())->where('status_aktif', true)->orderBy('id', 'ASC')->findAll(),
+            'penjaminOptions' => (new PenjaminModel())->orderBy('id', 'ASC')->findAll(),
             'today'           => date('Y-m-d'),
         ]);
     }

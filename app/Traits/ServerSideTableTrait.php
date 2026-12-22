@@ -149,14 +149,17 @@ trait ServerSideTableTrait
      */
     protected function parseFilterBool(mixed $value): ?bool
     {
+        if ($value === null || $value === '') {
+            return null;
+        }
         if (is_bool($value)) {
             return $value;
         }
         $str = strtolower(trim((string) $value));
-        if (in_array($str, ['1', 'true', 't', 'yes', 'aktif'], true)) {
+        if (in_array($str, ['t', 'true', '1', 'yes', 'on', 'aktif'], true)) {
             return true;
         }
-        if (in_array($str, ['0', 'false', 'f', 'no', 'nonaktif'], true)) {
+        if (in_array($str, ['f', 'false', '0', 'no', 'off', 'nonaktif'], true)) {
             return false;
         }
 

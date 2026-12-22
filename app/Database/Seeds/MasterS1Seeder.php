@@ -47,7 +47,7 @@ class MasterS1Seeder extends Seeder
                 'nama_lengkap'  => 'Administrator SIMRS',
                 'password_hash' => password_hash('AdminSimrs#2026', PASSWORD_ARGON2ID),
                 'no_hp'         => '081100000001',
-                'is_active'     => true,
+                'status_aktif'  => true,
                 'created_at'    => $now,
                 'updated_at'    => $now,
             ]);
@@ -61,7 +61,7 @@ class MasterS1Seeder extends Seeder
                 'nama_lengkap'  => 'Petugas Admisi Zona 1',
                 'password_hash' => password_hash('AdmisiSimrs#2026', PASSWORD_ARGON2ID),
                 'no_hp'         => '081100000002',
-                'is_active'     => true,
+                'status_aktif'  => true,
                 'created_at'    => $now,
                 'updated_at'    => $now,
             ]);
@@ -165,11 +165,7 @@ class MasterS1Seeder extends Seeder
 
         foreach ($penjamins as $penjamin) {
             if (! $this->db->table('penjamin')->where('kode_penjamin', $penjamin['kode_penjamin'])->get()->getRow()) {
-                $this->db->table('penjamin')->insert(array_merge($penjamin, [
-                    'status_aktif' => true,
-                    'created_at'   => $now,
-                    'updated_at'   => $now,
-                ]));
+                $this->db->table('penjamin')->insert($penjamin);
             }
         }
 
@@ -184,9 +180,7 @@ class MasterS1Seeder extends Seeder
         foreach ($lokets as $loket) {
             if (! $this->db->table('loket_admisi')->where('kode_loket', $loket['kode_loket'])->get()->getRow()) {
                 $this->db->table('loket_admisi')->insert(array_merge($loket, [
-                    'status_aktif' => true,
-                    'created_at'   => $now,
-                    'updated_at'   => $now,
+                    'status_buka' => true,
                 ]));
             }
         }

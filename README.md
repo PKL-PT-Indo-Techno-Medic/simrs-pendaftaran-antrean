@@ -100,17 +100,6 @@ Akses `http://localhost:8080/api/health-db` untuk memverifikasi 17 tabel Postgre
 
 ---
 
-## Akun Pengujian Bawaan (`InitAuthSeeder`)
-
-| Role | Username | Password |
-| :--- | :--- | :--- |
-| `ADMIN` | `admin_rs` | `Password123!` |
-| `ADMISI` | `admisi_01` | `Password123!` |
-| `APM_KIOSK` | `apm_lobi_01` | `Password123!` |
-| `PASIEN` | `pasien_demo` | `Password123!` |
-
----
-
 ## Ringkasan Endpoint API Utama (`/api/v1`)
 
 | Method & Endpoint | Role Diizinkan | Fungsi |

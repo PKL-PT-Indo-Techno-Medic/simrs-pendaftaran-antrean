@@ -67,10 +67,13 @@ async function takeTicket(zona, jenis) {
         });
         const t = res.data;
         const hook = res.task_hook || {};
+        const zonaText = String(t.zona_layanan || '').replace(/^ZONA_/i, '');
+        const nomorTiket = t.nomor_antrean_loket || t.kode_tiket || '-';
+        const taskMs = hook.waktu_ms ?? t.task_id_1_ms ?? '-';
         document.getElementById('ticketResultCard').style.display = 'block';
-        document.getElementById('resKode').textContent = t.kode_tiket;
-        document.getElementById('resMeta').textContent = `Zona ${t.zona_layanan} · Kategori ${t.jenis_antrean} · ${t.waktu_ambil}`;
-        document.getElementById('resTask').textContent = `Task ID ${hook.task_id || 1} (${hook.status || 'QUEUED_FOR_CORE'}) · ${hook.waktu_ms} ms`;
+        document.getElementById('resKode').textContent = nomorTiket;
+        document.getElementById('resMeta').textContent = `Zona ${zonaText} · Kategori ${t.jenis_antrean} · ${t.waktu_ambil}`;
+        document.getElementById('resTask').textContent = `Task ID ${hook.task_id || 1} (${hook.status || 'QUEUED_FOR_CORE'}) · ${taskMs} ms`;
         SimrsAdmin.toast(res.message);
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');

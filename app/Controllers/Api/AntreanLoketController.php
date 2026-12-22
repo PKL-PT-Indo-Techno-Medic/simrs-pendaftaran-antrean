@@ -11,6 +11,7 @@ use App\Services\AntreanLoketService;
 use App\Services\CoreBridgeClient;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\Services;
+use InvalidArgumentException;
 use Throwable;
 
 class AntreanLoketController extends BaseAdminApiController
@@ -35,20 +36,26 @@ class AntreanLoketController extends BaseAdminApiController
     public function ambilTiket(): ResponseInterface
     {
         $raw             = $this->getPayload();
-        $zonaLayanan     = (int) ($raw['zona_layanan'] ?? 1);
-        $jenisAntrean    = (string) ($raw['jenis_antrean'] ?? 'BARU');
+        $zonaLayanan     = (string) ($raw['zona_layanan'] ?? $raw['zona'] ?? 'ZONA_1');
+        $jenisAntrean    = (string) ($raw['jenis_antrean'] ?? $raw['jenis'] ?? $raw['tipe_loket'] ?? 'BARU');
         $catatanEskalasi = isset($raw['catatan_eskalasi']) ? (string) $raw['catatan_eskalasi'] : null;
 
         try {
             $res = (new AntreanLoketService())->ambilTiket($zonaLayanan, $jenisAntrean, $catatanEskalasi);
 
             return $this->jsonSuccess([
-                'message'   => 'Tiket ' . $res['ticket']['kode_tiket'] . ' berhasil dicetak (Task ID 1 tercatat).',
+                'success'   => true,
+                'status'    => 'OK',
+                'message'   => 'Tiket ' . $res['ticket']['nomor_antrean_loket'] . ' berhasil dicetak (Task ID 1 tercatat).',
                 'data'      => $res['ticket'],
                 'task_hook' => $res['task_hook'],
             ], 201);
-        } catch (Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return $this->jsonError($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            $code = $e->getCode() === 422 ? 422 : 500;
+
+            return $this->jsonError('Gagal menerbitkan tiket loket: ' . $e->getMessage(), $code);
         }
     }
 
@@ -179,7 +186,7 @@ class AntreanLoketController extends BaseAdminApiController
         }
 
         $ticket = (new AntreanLoketModel())->find((int) $raw['antrean_loket_id']);
-        if (! $ticket || $ticket['status_antrean'] !== 'DIPANGGIL') {
+        if (! $ticket || ($ticket['status_panggil'] ?? '') !== 'DIPANGGIL') {
             return $this->jsonError('Tiket antrean loket harus berstatus DIPANGGIL sebelum ditautkan ke registrasi.', 422);
         }
 

@@ -117,8 +117,8 @@
             <input type="text" id="searchInput" class="input" placeholder="Cari kode tiket atau catatan...">
             <select id="filterZona" class="select">
                 <option value="">Semua Zona</option>
-                <option value="1">Zona 1</option>
-                <option value="2">Zona 2</option>
+                <option value="ZONA_1">Zona 1</option>
+                <option value="ZONA_2">Zona 2</option>
             </select>
             <select id="filterJenis" class="select">
                 <option value="">Semua Jenis</option>
@@ -229,7 +229,7 @@ const table = SimrsAdmin.createServerTable({
                 <td><span class="badge ${cls}">${esc(row.status_antrean)}</span></td>
                 <td>
                     ${canDirectCall ? `<button class="btn btn-primary btn-sm" onclick="callSpecific(${Number(row.id)})">Panggil</button>` : ''}
-                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActive(${Number(row.id)}, '${esc(row.kode_tiket)}', ${Number(row.zona_layanan)}, '${esc(row.jenis_antrean)}', ${Number(row.jumlah_panggil)}, '${esc(row.task2_status)}')">Fokus</button>` : ''}
+                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActive(${Number(row.id)}, '${esc(row.kode_tiket)}', '${esc(row.zona_layanan)}', '${esc(row.jenis_antrean)}', ${Number(row.jumlah_panggil)}, '${esc(row.task2_status)}')">Fokus</button>` : ''}
                 </td>
             </tr>
         `;

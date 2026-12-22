@@ -126,10 +126,30 @@ final class LoketS3Test extends CIUnitTestCase
     public function testEscalationFormLinksAntreanLoketIdToSubsistemAHook(): void
     {
         $admisiSession = $this->sessionFor('admisi1');
-        $activeTicket  = $this->db->table('antrean_loket')->where('status_antrean', 'DIPANGGIL')->get()->getRowArray();
+        $activeTicket  = $this->db->table('antrean_loket')->where('status_panggil', 'DIPANGGIL')->get()->getRowArray();
         $pasien        = $this->db->table('pasien')->where('no_rm', 'RM-202612-0001')->get()->getRowArray();
         $jadwal        = $this->db->table('jadwal_dokter')->limit(1)->get()->getRowArray();
         $penjamin      = $this->db->table('penjamin')->where('kode_penjamin', 'BPJS')->get()->getRowArray();
+
+        $capturedPayload = null;
+        $mockBridge      = new class ($capturedPayload) extends \App\Services\CoreBridgeClient {
+            public function __construct(private mixed &$captured)
+            {
+            }
+
+            public function forwardLoketEscalationRegistration(array $payload): array
+            {
+                $this->captured = $payload;
+
+                return [
+                    'ok'          => true,
+                    'http_status' => 201,
+                    'message'     => 'Registrasi loket berhasil diproses oleh Subsistem A.',
+                    'data'        => ['kode_booking' => 'BK-ESK-0001'],
+                ];
+            }
+        };
+        \Config\Services::injectMock('coreBridge', $mockBridge);
 
         $res = $this->withSession($admisiSession)
             ->withHeaders($this->jsonHeaders())
@@ -145,11 +165,9 @@ final class LoketS3Test extends CIUnitTestCase
                 'catatan_eskalasi' => 'Gagal scan sidik jari di APM',
             ]);
 
-        // Mengembalikan 501 karena RegistrationService (Dev 1) belum digabung, dengan payload antrean_loket_id tertaut
-        $res->assertStatus(501);
-        $json = json_decode($res->getJSON(), true);
-        $this->assertSame((int) $activeTicket['id'], $json['errors']['pending_payload']['antrean_loket_id']);
-        $this->assertSame('LOKET', $json['errors']['pending_payload']['kanal']);
+        $res->assertStatus(201);
+        $this->assertSame((int) $activeTicket['id'], $capturedPayload['antrean_loket_id']);
+        $this->assertSame('LOKET', $capturedPayload['kanal']);
     }
 
     private function sessionFor(string $username): array

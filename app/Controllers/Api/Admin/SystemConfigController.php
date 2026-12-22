@@ -17,26 +17,23 @@ class SystemConfigController extends BaseAdminApiController
 
     public function create(): ResponseInterface
     {
-        $raw  = $this->getPayload();
-        $user = session()->get('user');
+        $raw      = $this->getPayload();
+        $user     = session()->get('user');
+        $kategori = strtoupper(trim((string) ($raw['kategori'] ?? $raw['config_group'] ?? 'OPERASIONAL')));
 
         $data = [
+            'updated_by'   => (int) ($user['id'] ?? 1),
             'config_key'   => strtolower(trim((string) ($raw['config_key'] ?? ''))),
-            'config_group' => strtoupper(trim((string) ($raw['config_group'] ?? 'OPERASIONAL'))),
-            'config_label' => trim((string) ($raw['config_label'] ?? '')),
             'config_value' => trim((string) ($raw['config_value'] ?? '')),
-            'value_type'   => strtolower(trim((string) ($raw['value_type'] ?? 'string'))),
-            'deskripsi'    => trim((string) ($raw['deskripsi'] ?? '')) ?: null,
-            'is_editable'  => true,
-            'updated_by'   => $user['id'] ?? null,
+            'kategori'     => $kategori,
+            'updated_at'   => date('Y-m-d H:i:s'),
         ];
 
         $validation = Services::validation();
         $validation->setRules([
             'config_key'   => 'required|max_length[100]|alpha_dash|is_unique[system_configs.config_key]',
-            'config_group' => 'required|in_list[KOP_RS,JAM_LOKET,OPERASIONAL,BRIDGING]',
-            'config_label' => 'required|max_length[150]',
-            'value_type'   => 'required|in_list[string,text,integer,boolean,json,time]',
+            'config_value' => 'required',
+            'kategori'     => 'required|in_list[KOP_RS,JAM_LOKET,OPERASIONAL,BRIDGING]',
         ]);
 
         if (! $validation->run($data)) {
@@ -45,10 +42,14 @@ class SystemConfigController extends BaseAdminApiController
 
         $model = new SystemConfigModel();
         $id    = $model->insert($data, true);
+        $row   = $model->find($id);
+        if ($row) {
+            $row['config_group'] = $row['kategori'];
+        }
 
         return $this->jsonSuccess([
             'message' => 'Konfigurasi sistem berhasil ditambahkan.',
-            'data'    => $model->find($id),
+            'data'    => $row,
         ], 201);
     }
 
@@ -60,25 +61,25 @@ class SystemConfigController extends BaseAdminApiController
             return $this->jsonError('Konfigurasi tidak ditemukan.', 404);
         }
 
-        if (! $this->toBool($existing['is_editable'], true)) {
-            return $this->jsonError('Konfigurasi ini bersifat read-only.', 403);
-        }
-
         $raw  = $this->getPayload();
         $user = session()->get('user');
 
         $data = [
-            'config_label' => trim((string) ($raw['config_label'] ?? $existing['config_label'])),
             'config_value' => array_key_exists('config_value', $raw) ? trim((string) $raw['config_value']) : $existing['config_value'],
-            'deskripsi'    => array_key_exists('deskripsi', $raw) ? (trim((string) $raw['deskripsi']) ?: null) : $existing['deskripsi'],
-            'updated_by'   => $user['id'] ?? null,
+            'kategori'     => strtoupper(trim((string) ($raw['kategori'] ?? $raw['config_group'] ?? $existing['kategori']))),
+            'updated_by'   => (int) ($user['id'] ?? $existing['updated_by'] ?? 1),
+            'updated_at'   => date('Y-m-d H:i:s'),
         ];
 
         $model->update($id, $data);
+        $row = $model->find($id);
+        if ($row) {
+            $row['config_group'] = $row['kategori'];
+        }
 
         return $this->jsonSuccess([
             'message' => 'Konfigurasi berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $row,
         ]);
     }
 
@@ -90,7 +91,7 @@ class SystemConfigController extends BaseAdminApiController
         $raw    = $this->getPayload();
         $items  = $raw['configs'] ?? null;
         $user   = session()->get('user');
-        $userId = $user['id'] ?? null;
+        $userId = (int) ($user['id'] ?? 1);
 
         if (! is_array($items) || $items === []) {
             return $this->jsonError('Payload configs wajib berupa daftar key-value yang tidak kosong.', 422);
@@ -100,13 +101,31 @@ class SystemConfigController extends BaseAdminApiController
         $db    = $model->db;
         $db->transBegin();
 
+        $now          = date('Y-m-d H:i:s');
         $updatedCount = 0;
         foreach ($items as $key => $val) {
-            $existing = $model->where('config_key', (string) $key)->first();
-            if ($existing && $this->toBool($existing['is_editable'], true)) {
+            $configKey = strtolower(trim((string) $key));
+            if ($configKey === '') {
+                continue;
+            }
+            $existing = $model->where('config_key', $configKey)->first();
+            if ($existing) {
                 $model->update((int) $existing['id'], [
                     'config_value' => trim((string) $val),
                     'updated_by'   => $userId,
+                    'updated_at'   => $now,
+                ]);
+                $updatedCount++;
+            } else {
+                $kategori = str_starts_with($configKey, 'rs_') || str_starts_with($configKey, 'kop_')
+                    ? 'KOP_RS'
+                    : (str_starts_with($configKey, 'jam_loket_') ? 'JAM_LOKET' : 'OPERASIONAL');
+                $model->insert([
+                    'updated_by'   => $userId,
+                    'config_key'   => $configKey,
+                    'config_value' => trim((string) $val),
+                    'kategori'     => $kategori,
+                    'updated_at'   => $now,
                 ]);
                 $updatedCount++;
             }

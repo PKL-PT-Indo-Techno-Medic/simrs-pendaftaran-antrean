@@ -69,7 +69,7 @@ final class PortalAndApmS4Test extends CIUnitTestCase
         $slot          = $this->db->table('kuota_harian')
             ->where('tgl_periksa >', date('Y-m-d'))
             ->where('tgl_periksa <=', date('Y-m-d', strtotime('+5 days')))
-            ->where('status_slot', 'BUKA')
+            ->where('status_kuota', 'BUKA')
             ->limit(1)
             ->get()
             ->getRowArray();
@@ -173,11 +173,20 @@ final class PortalAndApmS4Test extends CIUnitTestCase
             ->get()
             ->getRowArray();
 
+        $pasienId = ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null;
+        if ($pasienId === null && strtoupper((string) ($user['kode_role'] ?? '')) === 'PASIEN') {
+            $pRow = $this->db->table('pasien')
+                ->where('LOWER(nama_lengkap)', strtolower((string) $user['nama_lengkap']))
+                ->get()
+                ->getRowArray();
+            $pasienId = $pRow ? (int) $pRow['id'] : null;
+        }
+
         return [
             'user' => [
                 'id'           => (int) $user['id'],
                 'role_id'      => (int) $user['role_id'],
-                'pasien_id'    => ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null,
+                'pasien_id'    => $pasienId,
                 'username'     => $user['username'],
                 'nama_lengkap' => $user['nama_lengkap'],
                 'kode_role'    => $user['kode_role'],

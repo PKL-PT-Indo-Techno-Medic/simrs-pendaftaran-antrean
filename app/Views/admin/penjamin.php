@@ -16,11 +16,6 @@
                 <option value="UMUM">UMUM</option>
                 <option value="ASURANSI">ASURANSI</option>
             </select>
-            <select id="filterStatus" class="select">
-                <option value="">Semua Status</option>
-                <option value="1">Aktif</option>
-                <option value="0">Nonaktif</option>
-            </select>
             <select id="perPageSelect" class="select">
                 <option value="10">10 / hal</option>
                 <option value="20" selected>20 / hal</option>
@@ -39,7 +34,6 @@
                     <th class="sortable" data-sort="jenis_penjamin">Jenis ⇅</th>
                     <th class="sortable" data-sort="batas_hari_daftar">Batas Hari Daftar ⇅</th>
                     <th>Integrasi BPJS</th>
-                    <th class="sortable" data-sort="status_aktif">Status ⇅</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -88,13 +82,9 @@
                         <input type="number" id="batas_hari_daftar" class="input" min="0" max="365" value="5" required>
                     </div>
                     <div class="form-field">
-                        <label>Integrasi &amp; Status</label>
+                        <label>Integrasi BPJS</label>
                         <div class="checkbox-row">
-                            <input type="checkbox" id="is_vclaim"> <label for="is_vclaim" style="margin:0;">Wajib VClaim</label>
-                            <input type="checkbox" id="is_antrol" style="margin-left:10px;"> <label for="is_antrol" style="margin:0;">Kirim Antrol</label>
-                        </div>
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="status_aktif" checked> <label for="status_aktif" style="margin:0;">Aktif</label>
+                            <input type="checkbox" id="is_vclaim"> <label for="is_vclaim" style="margin:0;">Wajib Bridging VClaim</label>
                         </div>
                     </div>
                 </div>
@@ -121,16 +111,15 @@ const table = SimrsAdmin.createServerTable({
     nextSelector: '#btnNext',
     searchSelector: '#searchInput',
     perPageSelector: '#perPageSelect',
-    filterSelectors: { jenis_penjamin: '#filterJenis', status: '#filterStatus' },
+    filterSelectors: { jenis_penjamin: '#filterJenis' },
     defaultSort: 'id',
     defaultDir: 'asc',
-    colCount: 7,
+    colCount: 6,
     renderRow: (row) => {
         rowStore.set(Number(row.id), row);
-        const bridging = [
-            row.is_vclaim ? '<span class="badge badge-info">VClaim</span>' : '',
-            row.is_antrol ? '<span class="badge badge-warning">Antrol</span>' : ''
-        ].filter(Boolean).join(' ') || '<span class="badge badge-muted">Non-Bridging</span>';
+        const bridging = row.is_vclaim
+            ? '<span class="badge badge-info">Wajib VClaim</span>'
+            : '<span class="badge badge-muted">Non-Bridging</span>';
 
         return `
             <tr>
@@ -139,10 +128,8 @@ const table = SimrsAdmin.createServerTable({
                 <td><span class="badge badge-muted">${esc(row.jenis_penjamin)}</span></td>
                 <td><strong>H-${esc(row.batas_hari_daftar)}</strong></td>
                 <td>${bridging}</td>
-                <td><span class="badge ${row.status_aktif ? 'badge-success' : 'badge-danger'}">${row.status_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td>
                     <button class="btn btn-outline btn-sm" onclick="editRow(${Number(row.id)})">Ubah</button>
-                    <button class="btn btn-outline btn-sm" onclick="toggleRow(${Number(row.id)})">${row.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
                 </td>
             </tr>
         `;
@@ -154,7 +141,6 @@ document.getElementById('jenis_penjamin').addEventListener('change', (e) => {
         const isBpjs = e.target.value === 'BPJS';
         document.getElementById('batas_hari_daftar').value = isBpjs ? 30 : 5;
         document.getElementById('is_vclaim').checked = isBpjs;
-        document.getElementById('is_antrol').checked = isBpjs;
     }
 });
 
@@ -168,8 +154,6 @@ document.getElementById('btnAdd').addEventListener('click', () => {
     document.getElementById('fieldId').value = '';
     document.getElementById('batas_hari_daftar').value = 30;
     document.getElementById('is_vclaim').checked = true;
-    document.getElementById('is_antrol').checked = true;
-    document.getElementById('status_aktif').checked = true;
     document.getElementById('formModal').classList.add('open');
 });
 
@@ -183,19 +167,7 @@ window.editRow = (id) => {
     document.getElementById('jenis_penjamin').value = r.jenis_penjamin;
     document.getElementById('batas_hari_daftar').value = r.batas_hari_daftar;
     document.getElementById('is_vclaim').checked = !!r.is_vclaim;
-    document.getElementById('is_antrol').checked = !!r.is_antrol;
-    document.getElementById('status_aktif').checked = !!r.status_aktif;
     document.getElementById('formModal').classList.add('open');
-};
-
-window.toggleRow = async (id) => {
-    try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/penjamin') ?>/${id}/status`, { method: 'PATCH', body: {} });
-        SimrsAdmin.toast(res.message);
-        table.reload();
-    } catch (e) {
-        SimrsAdmin.toast(e.message, 'error');
-    }
 };
 
 document.getElementById('entityForm').addEventListener('submit', async (e) => {
@@ -207,8 +179,6 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         jenis_penjamin: document.getElementById('jenis_penjamin').value,
         batas_hari_daftar: document.getElementById('batas_hari_daftar').value,
         is_vclaim: document.getElementById('is_vclaim').checked,
-        is_antrol: document.getElementById('is_antrol').checked,
-        status_aktif: document.getElementById('status_aktif').checked,
     };
     try {
         const url = id ? `<?= base_url('api/admin/penjamin') ?>/${id}` : '<?= base_url('api/admin/penjamin') ?>';

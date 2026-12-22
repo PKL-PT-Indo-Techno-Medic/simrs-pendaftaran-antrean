@@ -60,17 +60,15 @@ class PasienController extends BaseAdminApiController
         }
 
         $data = [
-            'nik'             => $nik,
-            'no_bpjs'         => trim((string) ($raw['no_bpjs'] ?? '')) ?: null,
-            'ihs_patient_id'  => trim((string) ($raw['ihs_patient_id'] ?? '')) ?: null,
-            'nama_lengkap'    => trim((string) ($raw['nama_lengkap'] ?? '')),
-            'tempat_lahir'    => trim((string) ($raw['tempat_lahir'] ?? '')) ?: null,
-            'tgl_lahir'       => trim((string) ($raw['tgl_lahir'] ?? '')) ?: null,
-            'jenis_kelamin'   => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? 'U'))),
-            'no_hp'           => trim((string) ($raw['no_hp'] ?? '')) ?: null,
-            'alamat'          => trim((string) ($raw['alamat'] ?? '')) ?: null,
-            'is_darurat_bayi' => $isDaruratBayi,
-            'status_pasien'   => 'AKTIF',
+            'nik'            => $nik,
+            'no_bpjs'        => trim((string) ($raw['no_bpjs'] ?? '')) ?: null,
+            'ihs_patient_id' => trim((string) ($raw['ihs_patient_id'] ?? '')) ?: null,
+            'nama_lengkap'   => trim((string) ($raw['nama_lengkap'] ?? '')),
+            'tgl_lahir'      => trim((string) ($raw['tgl_lahir'] ?? '')) ?: null,
+            'jenis_kelamin'  => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? 'U'))),
+            'no_hp'          => trim((string) ($raw['no_hp'] ?? '')) ?: null,
+            'alamat'         => trim((string) ($raw['alamat'] ?? '')) ?: null,
+            'status_pasien'  => 'AKTIF',
         ];
 
         $rules = [
@@ -105,9 +103,14 @@ class PasienController extends BaseAdminApiController
 
         $db->transCommit();
 
+        $created = $model->find($id);
+        if ($created) {
+            $created['is_darurat_bayi'] = empty($created['nik']);
+        }
+
         return $this->jsonSuccess([
             'message' => 'Pasien baru berhasil didaftarkan dengan No. RM ' . $data['no_rm'] . '.',
-            'data'    => $model->find($id),
+            'data'    => $created,
         ], 201);
     }
 
@@ -126,7 +129,7 @@ class PasienController extends BaseAdminApiController
         $raw           = $this->getPayload();
         $isDaruratBayi = array_key_exists('is_darurat_bayi', $raw)
             ? $this->toBool($raw['is_darurat_bayi'])
-            : $this->toBool($existing['is_darurat_bayi']);
+            : empty($existing['nik']);
         $nik = array_key_exists('nik', $raw)
             ? (trim((string) $raw['nik']) ?: null)
             : ($existing['nik'] ?? null);
@@ -138,16 +141,14 @@ class PasienController extends BaseAdminApiController
         }
 
         $data = [
-            'nik'             => $nik,
-            'no_bpjs'         => array_key_exists('no_bpjs', $raw) ? (trim((string) $raw['no_bpjs']) ?: null) : $existing['no_bpjs'],
-            'ihs_patient_id'  => array_key_exists('ihs_patient_id', $raw) ? (trim((string) $raw['ihs_patient_id']) ?: null) : $existing['ihs_patient_id'],
-            'nama_lengkap'    => trim((string) ($raw['nama_lengkap'] ?? $existing['nama_lengkap'])),
-            'tempat_lahir'    => array_key_exists('tempat_lahir', $raw) ? (trim((string) $raw['tempat_lahir']) ?: null) : $existing['tempat_lahir'],
-            'tgl_lahir'       => array_key_exists('tgl_lahir', $raw) ? (trim((string) $raw['tgl_lahir']) ?: null) : $existing['tgl_lahir'],
-            'jenis_kelamin'   => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? $existing['jenis_kelamin']))),
-            'no_hp'           => array_key_exists('no_hp', $raw) ? (trim((string) $raw['no_hp']) ?: null) : $existing['no_hp'],
-            'alamat'          => array_key_exists('alamat', $raw) ? (trim((string) $raw['alamat']) ?: null) : $existing['alamat'],
-            'is_darurat_bayi' => $isDaruratBayi,
+            'nik'            => $nik,
+            'no_bpjs'        => array_key_exists('no_bpjs', $raw) ? (trim((string) $raw['no_bpjs']) ?: null) : $existing['no_bpjs'],
+            'ihs_patient_id' => array_key_exists('ihs_patient_id', $raw) ? (trim((string) $raw['ihs_patient_id']) ?: null) : $existing['ihs_patient_id'],
+            'nama_lengkap'   => trim((string) ($raw['nama_lengkap'] ?? $existing['nama_lengkap'])),
+            'tgl_lahir'      => array_key_exists('tgl_lahir', $raw) ? (trim((string) $raw['tgl_lahir']) ?: null) : $existing['tgl_lahir'],
+            'jenis_kelamin'  => strtoupper(trim((string) ($raw['jenis_kelamin'] ?? $existing['jenis_kelamin']))),
+            'no_hp'          => array_key_exists('no_hp', $raw) ? (trim((string) $raw['no_hp']) ?: null) : $existing['no_hp'],
+            'alamat'         => array_key_exists('alamat', $raw) ? (trim((string) $raw['alamat']) ?: null) : $existing['alamat'],
         ];
 
         $rules = [
@@ -169,9 +170,14 @@ class PasienController extends BaseAdminApiController
 
         $model->update($id, $data);
 
+        $updated = $model->find($id);
+        if ($updated) {
+            $updated['is_darurat_bayi'] = empty($updated['nik']);
+        }
+
         return $this->jsonSuccess([
             'message' => 'Data pasien berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $updated,
         ]);
     }
 

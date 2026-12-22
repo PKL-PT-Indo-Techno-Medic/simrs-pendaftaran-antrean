@@ -33,7 +33,7 @@ class PenjaminController extends BaseAdminApiController
         $validation->setRules([
             'kode_penjamin'     => 'required|max_length[20]|alpha_dash|is_unique[penjamin.kode_penjamin]',
             'nama_penjamin'     => 'required|max_length[100]',
-            'jenis_penjamin'    => 'required|in_list[BPJS,UMUM,ASURANSI]',
+            'tipe_penjamin'     => 'required|in_list[BPJS,UMUM,ASURANSI]',
             'batas_hari_daftar' => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[365]',
         ]);
 
@@ -46,7 +46,7 @@ class PenjaminController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Penjamin berhasil ditambahkan.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ], 201);
     }
 
@@ -64,7 +64,7 @@ class PenjaminController extends BaseAdminApiController
         $validation->setRules([
             'kode_penjamin'     => "required|max_length[20]|alpha_dash|is_unique[penjamin.kode_penjamin,id,{$id}]",
             'nama_penjamin'     => 'required|max_length[100]',
-            'jenis_penjamin'    => 'required|in_list[BPJS,UMUM,ASURANSI]',
+            'tipe_penjamin'     => 'required|in_list[BPJS,UMUM,ASURANSI]',
             'batas_hari_daftar' => 'required|integer|greater_than_equal_to[0]|less_than_equal_to[365]',
         ]);
 
@@ -76,7 +76,7 @@ class PenjaminController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Penjamin berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ]);
     }
 
@@ -88,33 +88,45 @@ class PenjaminController extends BaseAdminApiController
             return $this->jsonError('Data penjamin tidak ditemukan.', 404);
         }
 
-        $payload   = $this->getPayload();
-        $current   = $this->toBool($existing['status_aktif']);
-        $newStatus = array_key_exists('status_aktif', $payload)
-            ? $this->toBool($payload['status_aktif'])
-            : ! $current;
-
-        $model->update($id, ['status_aktif' => $newStatus]);
-
-        return $this->jsonSuccess([
-            'message' => 'Status penjamin berhasil diubah.',
-            'data'    => $model->find($id),
-        ]);
+        return $this->jsonError('Tabel penjamin pada skema SKPL tidak memiliki kolom status_aktif terpisah; gunakan ubah wajib_bridging_vclaim atau batas_hari_daftar.', 422);
     }
 
     private function normalizeInput(array $raw, ?array $existing = null): array
     {
-        $jenis       = strtoupper(trim((string) ($raw['jenis_penjamin'] ?? $existing['jenis_penjamin'] ?? 'UMUM')));
-        $defaultDays = $jenis === 'BPJS' ? 30 : 5;
+        $tipe        = strtoupper(trim((string) ($raw['tipe_penjamin'] ?? $raw['jenis_penjamin'] ?? $existing['tipe_penjamin'] ?? 'UMUM')));
+        $defaultDays = $tipe === 'BPJS' ? 30 : 5;
+
+        $wajibVclaim = array_key_exists('wajib_bridging_vclaim', $raw)
+            ? $this->toBool($raw['wajib_bridging_vclaim'])
+            : (array_key_exists('is_vclaim', $raw)
+                ? $this->toBool($raw['is_vclaim'])
+                : ($existing ? $this->toBool($existing['wajib_bridging_vclaim']) : ($tipe === 'BPJS')));
 
         return [
-            'kode_penjamin'     => strtoupper(trim((string) ($raw['kode_penjamin'] ?? $existing['kode_penjamin'] ?? ''))),
-            'nama_penjamin'     => trim((string) ($raw['nama_penjamin'] ?? $existing['nama_penjamin'] ?? '')),
-            'jenis_penjamin'    => $jenis,
-            'batas_hari_daftar' => (int) ($raw['batas_hari_daftar'] ?? $existing['batas_hari_daftar'] ?? $defaultDays),
-            'is_vclaim'         => array_key_exists('is_vclaim', $raw) ? $this->toBool($raw['is_vclaim']) : ($existing ? $this->toBool($existing['is_vclaim']) : ($jenis === 'BPJS')),
-            'is_antrol'         => array_key_exists('is_antrol', $raw) ? $this->toBool($raw['is_antrol']) : ($existing ? $this->toBool($existing['is_antrol']) : ($jenis === 'BPJS')),
-            'status_aktif'      => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
+            'kode_penjamin'         => strtoupper(trim((string) ($raw['kode_penjamin'] ?? $existing['kode_penjamin'] ?? ''))),
+            'nama_penjamin'         => trim((string) ($raw['nama_penjamin'] ?? $existing['nama_penjamin'] ?? '')),
+            'tipe_penjamin'         => $tipe,
+            'batas_hari_daftar'     => (int) ($raw['batas_hari_daftar'] ?? $existing['batas_hari_daftar'] ?? $defaultDays),
+            'wajib_bridging_vclaim' => $wajibVclaim,
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     *
+     * @return array<string, mixed>|null
+     */
+    private function withAliases(?array $row): ?array
+    {
+        if (! $row) {
+            return $row;
+        }
+
+        $vclaim                       = $this->toBool($row['wajib_bridging_vclaim'] ?? false);
+        $row['jenis_penjamin']        = $row['tipe_penjamin'] ?? null;
+        $row['wajib_bridging_vclaim'] = $vclaim;
+        $row['is_vclaim']             = $vclaim;
+
+        return $row;
     }
 }

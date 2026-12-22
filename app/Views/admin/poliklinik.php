@@ -12,8 +12,8 @@
             <input type="text" id="searchInput" class="input" placeholder="Cari kode, nama poli, HFIS, IHS...">
             <select id="filterZona" class="select">
                 <option value="">Semua Zona</option>
-                <option value="1">Zona 1 (Mata, THT, Saraf, Gigi, Obgyn, Onkologi)</option>
-                <option value="2">Zona 2 (Penyakit Dalam, Paru, Jantung)</option>
+                <option value="ZONA_1">Zona 1 (Mata, THT, Saraf, Gigi, Obgyn, Onkologi)</option>
+                <option value="ZONA_2">Zona 2 (Penyakit Dalam, Paru, Jantung)</option>
             </select>
             <select id="filterStatus" class="select">
                 <option value="">Semua Status</option>
@@ -37,7 +37,6 @@
                     <th class="sortable" data-sort="nama_poli">Nama Poliklinik ⇅</th>
                     <th class="sortable" data-sort="zona_layanan">Zona ⇅</th>
                     <th>Kode HFIS / IHS Location</th>
-                    <th>Sesi Layanan</th>
                     <th class="sortable" data-sort="status_aktif">Status ⇅</th>
                     <th>Aksi</th>
                 </tr>
@@ -73,8 +72,8 @@
                     <div class="form-field">
                         <label for="zona_layanan">Zona Layanan *</label>
                         <select id="zona_layanan" class="select" required>
-                            <option value="1">Zona 1</option>
-                            <option value="2">Zona 2</option>
+                            <option value="ZONA_1">Zona 1</option>
+                            <option value="ZONA_2">Zona 2</option>
                         </select>
                     </div>
                     <div class="form-field full">
@@ -89,14 +88,7 @@
                         <label for="ihs_location_id">SATUSEHAT IHS Location ID</label>
                         <input type="text" id="ihs_location_id" class="input" maxlength="64">
                     </div>
-                    <div class="form-field">
-                        <label>Sesi Klinik</label>
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="sesi_pagi" checked> <label for="sesi_pagi" style="margin:0;">Klinik Pagi</label>
-                            <input type="checkbox" id="sesi_sore" style="margin-left:10px;"> <label for="sesi_sore" style="margin:0;">Klinik Sore</label>
-                        </div>
-                    </div>
-                    <div class="form-field">
+                    <div class="form-field full">
                         <label>Status</label>
                         <div class="checkbox-row">
                             <input type="checkbox" id="status_aktif" checked> <label for="status_aktif" style="margin:0;">Aktif</label>
@@ -129,20 +121,19 @@ const table = SimrsAdmin.createServerTable({
     filterSelectors: { zona_layanan: '#filterZona', status: '#filterStatus' },
     defaultSort: 'zona_layanan',
     defaultDir: 'asc',
-    colCount: 7,
+    colCount: 6,
     renderRow: (row) => {
         rowStore.set(Number(row.id), row);
-        const sesi = [row.sesi_pagi ? 'Pagi' : null, row.sesi_sore ? 'Sore' : null].filter(Boolean).join(' & ') || '-';
+        const zonaLabel = String(row.zona_layanan || '').replace('_', ' ');
         return `
             <tr>
                 <td><strong>${esc(row.kode_poli)}</strong></td>
                 <td>${esc(row.nama_poli)}</td>
-                <td><span class="badge badge-info">Zona ${esc(row.zona_layanan)}</span></td>
+                <td><span class="badge badge-info">${esc(zonaLabel)}</span></td>
                 <td>
                     <div>HFIS: <code>${esc(row.kode_bpjs_hfis || '-')}</code></div>
                     <div style="font-size:12px;color:#64748b;">IHS: ${esc(row.ihs_location_id || '-')}</div>
                 </td>
-                <td>${esc(sesi)}</td>
                 <td><span class="badge ${row.status_aktif ? 'badge-success' : 'badge-danger'}">${row.status_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td>
                     <button class="btn btn-outline btn-sm" onclick="editRow(${Number(row.id)})">Ubah</button>
@@ -161,7 +152,6 @@ document.getElementById('btnAdd').addEventListener('click', () => {
     document.getElementById('modalTitle').textContent = 'Tambah Poliklinik';
     document.getElementById('entityForm').reset();
     document.getElementById('fieldId').value = '';
-    document.getElementById('sesi_pagi').checked = true;
     document.getElementById('status_aktif').checked = true;
     document.getElementById('formModal').classList.add('open');
 });
@@ -176,8 +166,6 @@ window.editRow = (id) => {
     document.getElementById('zona_layanan').value = r.zona_layanan;
     document.getElementById('kode_bpjs_hfis').value = r.kode_bpjs_hfis || '';
     document.getElementById('ihs_location_id').value = r.ihs_location_id || '';
-    document.getElementById('sesi_pagi').checked = !!r.sesi_pagi;
-    document.getElementById('sesi_sore').checked = !!r.sesi_sore;
     document.getElementById('status_aktif').checked = !!r.status_aktif;
     document.getElementById('formModal').classList.add('open');
 };
@@ -201,8 +189,6 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         zona_layanan: document.getElementById('zona_layanan').value,
         kode_bpjs_hfis: document.getElementById('kode_bpjs_hfis').value,
         ihs_location_id: document.getElementById('ihs_location_id').value,
-        sesi_pagi: document.getElementById('sesi_pagi').checked,
-        sesi_sore: document.getElementById('sesi_sore').checked,
         status_aktif: document.getElementById('status_aktif').checked,
     };
     try {

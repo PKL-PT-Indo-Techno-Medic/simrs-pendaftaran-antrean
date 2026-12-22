@@ -43,13 +43,9 @@ class MasterS1Seeder extends Seeder
             $this->db->table('users')->insert([
                 'role_id'       => $adminRole->id,
                 'username'      => 'admin',
-                'email'         => 'admin@simrs.local',
-                'nama_lengkap'  => 'Administrator SIMRS',
                 'password_hash' => password_hash('AdminSimrs#2026', PASSWORD_ARGON2ID),
-                'no_hp'         => '081100000001',
+                'nama_lengkap'  => 'Administrator SIMRS',
                 'status_aktif'  => true,
-                'created_at'    => $now,
-                'updated_at'    => $now,
             ]);
         }
 
@@ -57,80 +53,69 @@ class MasterS1Seeder extends Seeder
             $this->db->table('users')->insert([
                 'role_id'       => $admisiRole->id,
                 'username'      => 'admisi1',
-                'email'         => 'admisi1@simrs.local',
-                'nama_lengkap'  => 'Petugas Admisi Zona 1',
                 'password_hash' => password_hash('AdmisiSimrs#2026', PASSWORD_ARGON2ID),
-                'no_hp'         => '081100000002',
+                'nama_lengkap'  => 'Petugas Admisi Zona 1',
                 'status_aktif'  => true,
-                'created_at'    => $now,
-                'updated_at'    => $now,
             ]);
         }
 
+        $adminUser = $this->db->table('users')->where('username', 'admin')->get()->getRow()
+            ?? $this->db->table('users')->orderBy('id', 'ASC')->get()->getRow();
+        $adminUserId = $adminUser ? (int) $adminUser->id : 1;
+
         // 3. Poliklinik (Zona 1 & Zona 2 sesuai SKPL)
         $polis = [
-            ['kode_poli' => 'MAT', 'nama_poli' => 'Poliklinik Mata', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'MAT', 'ihs_location_id' => 'loc-mat-001', 'sesi_pagi' => true, 'sesi_sore' => true],
-            ['kode_poli' => 'THT', 'nama_poli' => 'Poliklinik THT-KL', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'THT', 'ihs_location_id' => 'loc-tht-001', 'sesi_pagi' => true, 'sesi_sore' => false],
-            ['kode_poli' => 'SAR', 'nama_poli' => 'Poliklinik Saraf', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'SAR', 'ihs_location_id' => 'loc-sar-001', 'sesi_pagi' => true, 'sesi_sore' => true],
-            ['kode_poli' => 'GIG', 'nama_poli' => 'Poliklinik Gigi & Mulut', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'GIG', 'ihs_location_id' => 'loc-gig-001', 'sesi_pagi' => true, 'sesi_sore' => true],
-            ['kode_poli' => 'OBG', 'nama_poli' => 'Poliklinik Kebidanan & Kandungan', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'OBG', 'ihs_location_id' => 'loc-obg-001', 'sesi_pagi' => true, 'sesi_sore' => true],
-            ['kode_poli' => 'ONK', 'nama_poli' => 'Poliklinik Onkologi', 'zona_layanan' => 1, 'kode_bpjs_hfis' => 'ONK', 'ihs_location_id' => 'loc-onk-001', 'sesi_pagi' => true, 'sesi_sore' => false],
-            ['kode_poli' => 'INT', 'nama_poli' => 'Poliklinik Penyakit Dalam', 'zona_layanan' => 2, 'kode_bpjs_hfis' => 'INT', 'ihs_location_id' => 'loc-int-001', 'sesi_pagi' => true, 'sesi_sore' => true],
-            ['kode_poli' => 'PAR', 'nama_poli' => 'Poliklinik Paru', 'zona_layanan' => 2, 'kode_bpjs_hfis' => 'PAR', 'ihs_location_id' => 'loc-par-001', 'sesi_pagi' => true, 'sesi_sore' => false],
-            ['kode_poli' => 'JAN', 'nama_poli' => 'Poliklinik Jantung & Pembuluh Darah', 'zona_layanan' => 2, 'kode_bpjs_hfis' => 'JAN', 'ihs_location_id' => 'loc-jan-001', 'sesi_pagi' => true, 'sesi_sore' => true],
+            ['kode_poli_rs' => 'MAT', 'nama_poli' => 'Poliklinik Mata', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'MAT', 'ihs_location_id' => 'loc-mat-001'],
+            ['kode_poli_rs' => 'THT', 'nama_poli' => 'Poliklinik THT-KL', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'THT', 'ihs_location_id' => 'loc-tht-001'],
+            ['kode_poli_rs' => 'SAR', 'nama_poli' => 'Poliklinik Saraf', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'SAR', 'ihs_location_id' => 'loc-sar-001'],
+            ['kode_poli_rs' => 'GIG', 'nama_poli' => 'Poliklinik Gigi & Mulut', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'GIG', 'ihs_location_id' => 'loc-gig-001'],
+            ['kode_poli_rs' => 'OBG', 'nama_poli' => 'Poliklinik Kebidanan & Kandungan', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'OBG', 'ihs_location_id' => 'loc-obg-001'],
+            ['kode_poli_rs' => 'ONK', 'nama_poli' => 'Poliklinik Onkologi', 'zona_layanan' => 'ZONA_1', 'kode_poli_bpjs' => 'ONK', 'ihs_location_id' => 'loc-onk-001'],
+            ['kode_poli_rs' => 'INT', 'nama_poli' => 'Poliklinik Penyakit Dalam', 'zona_layanan' => 'ZONA_2', 'kode_poli_bpjs' => 'INT', 'ihs_location_id' => 'loc-int-001'],
+            ['kode_poli_rs' => 'PAR', 'nama_poli' => 'Poliklinik Paru', 'zona_layanan' => 'ZONA_2', 'kode_poli_bpjs' => 'PAR', 'ihs_location_id' => 'loc-par-001'],
+            ['kode_poli_rs' => 'JAN', 'nama_poli' => 'Poliklinik Jantung & Pembuluh Darah', 'zona_layanan' => 'ZONA_2', 'kode_poli_bpjs' => 'JAN', 'ihs_location_id' => 'loc-jan-001'],
         ];
 
         foreach ($polis as $poli) {
-            if (! $this->db->table('poliklinik')->where('kode_poli', $poli['kode_poli'])->get()->getRow()) {
+            if (! $this->db->table('poliklinik')->where('kode_poli_rs', $poli['kode_poli_rs'])->get()->getRow()) {
                 $this->db->table('poliklinik')->insert(array_merge($poli, [
                     'status_aktif' => true,
-                    'created_at'   => $now,
-                    'updated_at'   => $now,
                 ]));
             }
         }
 
-        $poliMata  = $this->db->table('poliklinik')->where('kode_poli', 'MAT')->get()->getRow();
-        $poliDalam = $this->db->table('poliklinik')->where('kode_poli', 'INT')->get()->getRow();
-        $poliJant  = $this->db->table('poliklinik')->where('kode_poli', 'JAN')->get()->getRow();
-
         // 4. Dokter
         $dokters = [
             [
-                'kode_dokter'         => 'DR-MAT-01',
+                'kode_dokter_rs'      => 'DR-MAT-01',
                 'nama_dokter'         => 'dr. Ratna Kusuma, Sp.M',
                 'spesialisasi'        => 'Spesialis Mata',
-                'poliklinik_id'       => $poliMata->id ?? null,
-                'kode_bpjs_hfis'      => '100231',
+                'kode_dokter_bpjs'    => '100231',
                 'ihs_practitioner_id' => '100098801',
                 'no_sip'              => '503/SIP-DR/2025/001',
             ],
             [
-                'kode_dokter'         => 'DR-INT-01',
+                'kode_dokter_rs'      => 'DR-INT-01',
                 'nama_dokter'         => 'dr. Hendro Wijaya, Sp.PD',
                 'spesialisasi'        => 'Spesialis Penyakit Dalam',
-                'poliklinik_id'       => $poliDalam->id ?? null,
-                'kode_bpjs_hfis'      => '100452',
+                'kode_dokter_bpjs'    => '100452',
                 'ihs_practitioner_id' => '100098802',
                 'no_sip'              => '503/SIP-DR/2025/002',
             ],
             [
-                'kode_dokter'         => 'DR-JAN-01',
+                'kode_dokter_rs'      => 'DR-JAN-01',
                 'nama_dokter'         => 'dr. Aditya Pratama, Sp.JP',
                 'spesialisasi'        => 'Spesialis Jantung dan Pembuluh Darah',
-                'poliklinik_id'       => $poliJant->id ?? null,
-                'kode_bpjs_hfis'      => '100789',
+                'kode_dokter_bpjs'    => '100789',
                 'ihs_practitioner_id' => '100098803',
                 'no_sip'              => '503/SIP-DR/2025/003',
             ],
         ];
 
         foreach ($dokters as $dokter) {
-            if (! $this->db->table('dokter')->where('kode_dokter', $dokter['kode_dokter'])->get()->getRow()) {
+            if (! $this->db->table('dokter')->where('kode_dokter_rs', $dokter['kode_dokter_rs'])->get()->getRow()) {
                 $this->db->table('dokter')->insert(array_merge($dokter, [
                     'status_aktif' => true,
-                    'created_at'   => $now,
-                    'updated_at'   => $now,
                 ]));
             }
         }
@@ -138,28 +123,25 @@ class MasterS1Seeder extends Seeder
         // 5. Penjamin (BPJS H-30, Umum & Asuransi H-5)
         $penjamins = [
             [
-                'kode_penjamin'     => 'BPJS',
-                'nama_penjamin'     => 'BPJS Kesehatan (JKN)',
-                'jenis_penjamin'    => 'BPJS',
-                'batas_hari_daftar' => 30,
-                'is_vclaim'         => true,
-                'is_antrol'         => true,
+                'kode_penjamin'         => 'BPJS',
+                'nama_penjamin'         => 'BPJS Kesehatan (JKN)',
+                'tipe_penjamin'         => 'BPJS',
+                'batas_hari_daftar'     => 30,
+                'wajib_bridging_vclaim' => true,
             ],
             [
-                'kode_penjamin'     => 'UMUM',
-                'nama_penjamin'     => 'Pasien Umum / Tunai',
-                'jenis_penjamin'    => 'UMUM',
-                'batas_hari_daftar' => 5,
-                'is_vclaim'         => false,
-                'is_antrol'         => false,
+                'kode_penjamin'         => 'UMUM',
+                'nama_penjamin'         => 'Pasien Umum / Tunai',
+                'tipe_penjamin'         => 'UMUM',
+                'batas_hari_daftar'     => 5,
+                'wajib_bridging_vclaim' => false,
             ],
             [
-                'kode_penjamin'     => 'ASURANSI',
-                'nama_penjamin'     => 'Asuransi Swasta / Perusahaan',
-                'jenis_penjamin'    => 'ASURANSI',
-                'batas_hari_daftar' => 5,
-                'is_vclaim'         => false,
-                'is_antrol'         => false,
+                'kode_penjamin'         => 'ASURANSI',
+                'nama_penjamin'         => 'Asuransi Swasta / Perusahaan',
+                'tipe_penjamin'         => 'ASURANSI',
+                'batas_hari_daftar'     => 5,
+                'wajib_bridging_vclaim' => false,
             ],
         ];
 
@@ -171,10 +153,10 @@ class MasterS1Seeder extends Seeder
 
         // 6. Loket Admisi
         $lokets = [
-            ['kode_loket' => 'L1-Z1', 'nama_loket' => 'Loket 1 (Pasien Baru Zona 1)', 'zona_layanan' => 1, 'tipe_loket' => 'BARU', 'lokasi_lantai' => 'Lantai 1 - Sayap Timur'],
-            ['kode_loket' => 'L2-Z1', 'nama_loket' => 'Loket 2 (Eskalasi BPJS Zona 1)', 'zona_layanan' => 1, 'tipe_loket' => 'ESKALASI', 'lokasi_lantai' => 'Lantai 1 - Sayap Timur'],
-            ['kode_loket' => 'L3-Z2', 'nama_loket' => 'Loket 3 (Pasien Baru Zona 2)', 'zona_layanan' => 2, 'tipe_loket' => 'BARU', 'lokasi_lantai' => 'Lantai 1 - Sayap Barat'],
-            ['kode_loket' => 'L4-Z2', 'nama_loket' => 'Loket 4 (Prioritas Lansia & Disabilitas)', 'zona_layanan' => 2, 'tipe_loket' => 'PRIORITAS', 'lokasi_lantai' => 'Lantai 1 - Sayap Barat'],
+            ['kode_loket' => 'L1-Z1', 'nama_loket' => 'Loket 1 (Pasien Baru Zona 1)', 'zona_layanan' => 'ZONA_1', 'tipe_loket' => 'BARU'],
+            ['kode_loket' => 'L2-Z1', 'nama_loket' => 'Loket 2 (Eskalasi BPJS Zona 1)', 'zona_layanan' => 'ZONA_1', 'tipe_loket' => 'ESKALASI'],
+            ['kode_loket' => 'L3-Z2', 'nama_loket' => 'Loket 3 (Pasien Baru Zona 2)', 'zona_layanan' => 'ZONA_2', 'tipe_loket' => 'BARU'],
+            ['kode_loket' => 'L4-Z2', 'nama_loket' => 'Loket 4 (Prioritas Lansia & Disabilitas)', 'zona_layanan' => 'ZONA_2', 'tipe_loket' => 'PRIORITAS'],
         ];
 
         foreach ($lokets as $loket) {
@@ -187,26 +169,25 @@ class MasterS1Seeder extends Seeder
 
         // 7. System Configs (Kop Cetak RS & Jam Operasional Loket per Hari)
         $configs = [
-            ['config_key' => 'rs_nama', 'config_group' => 'KOP_RS', 'config_label' => 'Nama Rumah Sakit', 'config_value' => 'RSUD Rujukan Daerah', 'value_type' => 'string', 'deskripsi' => 'Judul utama pada kop cetak SEP dan struk antrean thermal.'],
-            ['config_key' => 'rs_alamat', 'config_group' => 'KOP_RS', 'config_label' => 'Alamat Rumah Sakit', 'config_value' => 'Jl. Kesehatan No. 1, Yogyakarta', 'value_type' => 'text', 'deskripsi' => 'Alamat lengkap pada kop cetak dokumen klinis.'],
-            ['config_key' => 'rs_telepon', 'config_group' => 'KOP_RS', 'config_label' => 'Telepon / Call Center RS', 'config_value' => '(0274) 123-456', 'value_type' => 'string', 'deskripsi' => 'Nomor layanan informasi pendaftaran pasien.'],
-            ['config_key' => 'rs_kode_faskes_bpjs', 'config_group' => 'KOP_RS', 'config_label' => 'Kode Faskes PPK BPJS', 'config_value' => '0123R001', 'value_type' => 'string', 'deskripsi' => 'Kode PPK rumah sakit untuk header SEP VClaim.'],
-            ['config_key' => 'jam_loket_senin', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Senin (WIB)', 'config_value' => '07:00-11:30', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Senin.'],
-            ['config_key' => 'jam_loket_selasa', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Selasa (WIB)', 'config_value' => '07:00-11:30', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Selasa.'],
-            ['config_key' => 'jam_loket_rabu', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Rabu (WIB)', 'config_value' => '07:00-11:30', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Rabu.'],
-            ['config_key' => 'jam_loket_kamis', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Kamis (WIB)', 'config_value' => '07:00-11:00', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Kamis.'],
-            ['config_key' => 'jam_loket_jumat', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Jumat (WIB)', 'config_value' => '07:00-10:00', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Jumat.'],
-            ['config_key' => 'jam_loket_sabtu', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Sabtu (WIB)', 'config_value' => '07:00-11:00', 'value_type' => 'string', 'deskripsi' => 'Jam operasional loket pendaftaran pasien baru hari Sabtu.'],
-            ['config_key' => 'jam_loket_minggu', 'config_group' => 'JAM_LOKET', 'config_label' => 'Jam Loket Minggu / Libur', 'config_value' => 'TUTUP', 'value_type' => 'string', 'deskripsi' => 'Status operasional loket reguler hari Minggu.'],
-            ['config_key' => 'default_cutoff_menit', 'config_group' => 'OPERASIONAL', 'config_label' => 'Batas Cut-off Hari-H (Menit)', 'config_value' => '60', 'value_type' => 'integer', 'deskripsi' => 'Pendaftaran H-0 ditutup maksimal N menit sebelum jam selesai praktik dokter.'],
+            ['config_key' => 'rs_nama', 'kategori' => 'KOP_RS', 'config_value' => 'RSUD Rujukan Daerah'],
+            ['config_key' => 'rs_alamat', 'kategori' => 'KOP_RS', 'config_value' => 'Jl. Kesehatan No. 1, Yogyakarta'],
+            ['config_key' => 'rs_telepon', 'kategori' => 'KOP_RS', 'config_value' => '(0274) 123-456'],
+            ['config_key' => 'rs_kode_faskes_bpjs', 'kategori' => 'KOP_RS', 'config_value' => '0123R001'],
+            ['config_key' => 'jam_loket_senin', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-11:30'],
+            ['config_key' => 'jam_loket_selasa', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-11:30'],
+            ['config_key' => 'jam_loket_rabu', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-11:30'],
+            ['config_key' => 'jam_loket_kamis', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-11:00'],
+            ['config_key' => 'jam_loket_jumat', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-10:00'],
+            ['config_key' => 'jam_loket_sabtu', 'kategori' => 'JAM_LOKET', 'config_value' => '07:00-11:00'],
+            ['config_key' => 'jam_loket_minggu', 'kategori' => 'JAM_LOKET', 'config_value' => 'TUTUP'],
+            ['config_key' => 'default_cutoff_menit', 'kategori' => 'OPERASIONAL', 'config_value' => '60'],
         ];
 
         foreach ($configs as $cfg) {
             if (! $this->db->table('system_configs')->where('config_key', $cfg['config_key'])->get()->getRow()) {
                 $this->db->table('system_configs')->insert(array_merge($cfg, [
-                    'is_editable' => true,
-                    'created_at'  => $now,
-                    'updated_at'  => $now,
+                    'updated_by' => $adminUserId,
+                    'updated_at' => $now,
                 ]));
             }
         }

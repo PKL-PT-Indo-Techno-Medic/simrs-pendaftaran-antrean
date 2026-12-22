@@ -32,10 +32,10 @@ class PoliklinikController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_poli'       => 'required|max_length[20]|alpha_dash|is_unique[poliklinik.kode_poli]',
+            'kode_poli_rs'    => 'required|max_length[20]|alpha_dash|is_unique[poliklinik.kode_poli_rs]',
             'nama_poli'       => 'required|max_length[120]',
-            'zona_layanan'    => 'required|in_list[1,2]',
-            'kode_bpjs_hfis'  => 'permit_empty|max_length[20]',
+            'zona_layanan'    => 'required|in_list[ZONA_1,ZONA_2]',
+            'kode_poli_bpjs'  => 'permit_empty|max_length[20]',
             'ihs_location_id' => 'permit_empty|max_length[64]',
         ]);
 
@@ -48,7 +48,7 @@ class PoliklinikController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Poliklinik berhasil ditambahkan.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ], 201);
     }
 
@@ -64,10 +64,10 @@ class PoliklinikController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_poli'       => "required|max_length[20]|alpha_dash|is_unique[poliklinik.kode_poli,id,{$id}]",
+            'kode_poli_rs'    => "required|max_length[20]|alpha_dash|is_unique[poliklinik.kode_poli_rs,id,{$id}]",
             'nama_poli'       => 'required|max_length[120]',
-            'zona_layanan'    => 'required|in_list[1,2]',
-            'kode_bpjs_hfis'  => 'permit_empty|max_length[20]',
+            'zona_layanan'    => 'required|in_list[ZONA_1,ZONA_2]',
+            'kode_poli_bpjs'  => 'permit_empty|max_length[20]',
             'ihs_location_id' => 'permit_empty|max_length[64]',
         ]);
 
@@ -79,7 +79,7 @@ class PoliklinikController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Poliklinik berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ]);
     }
 
@@ -101,21 +101,48 @@ class PoliklinikController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Status poliklinik berhasil diubah.',
-            'data'    => $model->find($id),
+            'data'    => $this->withAliases($model->find($id)),
         ]);
     }
 
     private function normalizeInput(array $raw, ?array $existing = null): array
     {
+        $rawZona = $raw['zona_layanan'] ?? $existing['zona_layanan'] ?? 'ZONA_1';
+        $zonaStr = strtoupper(trim((string) $rawZona));
+        if ($zonaStr === '1' || $zonaStr === 'ZONA 1') {
+            $zonaStr = 'ZONA_1';
+        } elseif ($zonaStr === '2' || $zonaStr === 'ZONA 2') {
+            $zonaStr = 'ZONA_2';
+        }
+
+        $kodeRs   = $raw['kode_poli_rs'] ?? $raw['kode_poli'] ?? $existing['kode_poli_rs'] ?? '';
+        $kodeBpjs = $raw['kode_poli_bpjs'] ?? $raw['kode_bpjs_hfis'] ?? $existing['kode_poli_bpjs'] ?? '';
+
         return [
-            'kode_poli'       => strtoupper(trim((string) ($raw['kode_poli'] ?? $existing['kode_poli'] ?? ''))),
-            'nama_poli'       => trim((string) ($raw['nama_poli'] ?? $existing['nama_poli'] ?? '')),
-            'zona_layanan'    => (int) ($raw['zona_layanan'] ?? $existing['zona_layanan'] ?? 1),
-            'kode_bpjs_hfis'  => trim((string) ($raw['kode_bpjs_hfis'] ?? $existing['kode_bpjs_hfis'] ?? '')) ?: null,
+            'kode_poli_rs'    => strtoupper(trim((string) $kodeRs)),
+            'kode_poli_bpjs'  => trim((string) $kodeBpjs) ?: null,
             'ihs_location_id' => trim((string) ($raw['ihs_location_id'] ?? $existing['ihs_location_id'] ?? '')) ?: null,
-            'sesi_pagi'       => array_key_exists('sesi_pagi', $raw) ? $this->toBool($raw['sesi_pagi']) : ($existing ? $this->toBool($existing['sesi_pagi']) : true),
-            'sesi_sore'       => array_key_exists('sesi_sore', $raw) ? $this->toBool($raw['sesi_sore']) : ($existing ? $this->toBool($existing['sesi_sore']) : false),
+            'nama_poli'       => trim((string) ($raw['nama_poli'] ?? $existing['nama_poli'] ?? '')),
+            'zona_layanan'    => $zonaStr,
             'status_aktif'    => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     *
+     * @return array<string, mixed>|null
+     */
+    private function withAliases(?array $row): ?array
+    {
+        if (! $row) {
+            return $row;
+        }
+
+        $row['kode_poli']      = $row['kode_poli_rs'] ?? null;
+        $row['kode_bpjs_hfis'] = $row['kode_poli_bpjs'] ?? null;
+        $row['status_aktif']   = $this->toBool($row['status_aktif'] ?? true);
+
+        return $row;
     }
 }

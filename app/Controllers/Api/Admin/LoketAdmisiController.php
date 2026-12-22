@@ -31,11 +31,10 @@ class LoketAdmisiController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_loket'    => 'required|max_length[20]|alpha_dash|is_unique[loket_admisi.kode_loket]',
-            'nama_loket'    => 'required|max_length[80]',
-            'zona_layanan'  => 'required|in_list[1,2]',
-            'tipe_loket'    => 'required|in_list[BARU,ESKALASI,UMUM,PRIORITAS]',
-            'lokasi_lantai' => 'permit_empty|max_length[50]',
+            'kode_loket'   => 'required|max_length[20]|alpha_dash|is_unique[loket_admisi.kode_loket]',
+            'nama_loket'   => 'required|max_length[80]',
+            'zona_layanan' => 'required|in_list[ZONA_1,ZONA_2]',
+            'tipe_loket'   => 'required|in_list[BARU,ESKALASI,UMUM,PRIORITAS]',
         ]);
 
         if (! $validation->run($data)) {
@@ -47,7 +46,7 @@ class LoketAdmisiController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Loket admisi berhasil ditambahkan.',
-            'data'    => $model->find($id),
+            'data'    => $this->normalizeRow($model->find($id)),
         ], 201);
     }
 
@@ -63,11 +62,10 @@ class LoketAdmisiController extends BaseAdminApiController
 
         $validation = Services::validation();
         $validation->setRules([
-            'kode_loket'    => "required|max_length[20]|alpha_dash|is_unique[loket_admisi.kode_loket,id,{$id}]",
-            'nama_loket'    => 'required|max_length[80]',
-            'zona_layanan'  => 'required|in_list[1,2]',
-            'tipe_loket'    => 'required|in_list[BARU,ESKALASI,UMUM,PRIORITAS]',
-            'lokasi_lantai' => 'permit_empty|max_length[50]',
+            'kode_loket'   => "required|max_length[20]|alpha_dash|is_unique[loket_admisi.kode_loket,id,{$id}]",
+            'nama_loket'   => 'required|max_length[80]',
+            'zona_layanan' => 'required|in_list[ZONA_1,ZONA_2]',
+            'tipe_loket'   => 'required|in_list[BARU,ESKALASI,UMUM,PRIORITAS]',
         ]);
 
         if (! $validation->run($data)) {
@@ -78,7 +76,7 @@ class LoketAdmisiController extends BaseAdminApiController
 
         return $this->jsonSuccess([
             'message' => 'Loket admisi berhasil diperbarui.',
-            'data'    => $model->find($id),
+            'data'    => $this->normalizeRow($model->find($id)),
         ]);
     }
 
@@ -91,28 +89,59 @@ class LoketAdmisiController extends BaseAdminApiController
         }
 
         $payload   = $this->getPayload();
-        $current   = $this->toBool($existing['status_aktif']);
-        $newStatus = array_key_exists('status_aktif', $payload)
-            ? $this->toBool($payload['status_aktif'])
-            : ! $current;
+        $current   = $this->toBool($existing['status_buka']);
+        $newStatus = array_key_exists('status_buka', $payload)
+            ? $this->toBool($payload['status_buka'])
+            : (array_key_exists('status_aktif', $payload)
+                ? $this->toBool($payload['status_aktif'])
+                : ! $current);
 
-        $model->update($id, ['status_aktif' => $newStatus]);
+        $model->update($id, ['status_buka' => $newStatus]);
 
         return $this->jsonSuccess([
-            'message' => 'Status loket admisi berhasil diubah.',
-            'data'    => $model->find($id),
+            'message' => 'Status buka loket admisi berhasil diubah.',
+            'data'    => $this->normalizeRow($model->find($id)),
         ]);
     }
 
     private function normalizeInput(array $raw, ?array $existing = null): array
     {
+        $rawZona = $raw['zona_layanan'] ?? $existing['zona_layanan'] ?? 'ZONA_1';
+        $zonaStr = strtoupper(trim((string) $rawZona));
+        if ($zonaStr === '1' || $zonaStr === 'ZONA 1') {
+            $zonaStr = 'ZONA_1';
+        } elseif ($zonaStr === '2' || $zonaStr === 'ZONA 2') {
+            $zonaStr = 'ZONA_2';
+        }
+
+        $statusBuka = array_key_exists('status_buka', $raw)
+            ? $this->toBool($raw['status_buka'])
+            : (array_key_exists('status_aktif', $raw)
+                ? $this->toBool($raw['status_aktif'])
+                : ($existing ? $this->toBool($existing['status_buka']) : true));
+
         return [
-            'kode_loket'    => strtoupper(trim((string) ($raw['kode_loket'] ?? $existing['kode_loket'] ?? ''))),
-            'nama_loket'    => trim((string) ($raw['nama_loket'] ?? $existing['nama_loket'] ?? '')),
-            'zona_layanan'  => (int) ($raw['zona_layanan'] ?? $existing['zona_layanan'] ?? 1),
-            'tipe_loket'    => strtoupper(trim((string) ($raw['tipe_loket'] ?? $existing['tipe_loket'] ?? 'UMUM'))),
-            'lokasi_lantai' => trim((string) ($raw['lokasi_lantai'] ?? $existing['lokasi_lantai'] ?? '')) ?: null,
-            'status_aktif'  => array_key_exists('status_aktif', $raw) ? $this->toBool($raw['status_aktif']) : ($existing ? $this->toBool($existing['status_aktif']) : true),
+            'kode_loket'   => strtoupper(trim((string) ($raw['kode_loket'] ?? $existing['kode_loket'] ?? ''))),
+            'nama_loket'   => trim((string) ($raw['nama_loket'] ?? $existing['nama_loket'] ?? '')),
+            'zona_layanan' => $zonaStr,
+            'tipe_loket'   => strtoupper(trim((string) ($raw['tipe_loket'] ?? $existing['tipe_loket'] ?? 'UMUM'))),
+            'status_buka'  => $statusBuka,
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     *
+     * @return array<string, mixed>|null
+     */
+    private function normalizeRow(?array $row): ?array
+    {
+        if (! $row) {
+            return $row;
+        }
+
+        $row['status_buka'] = $this->toBool($row['status_buka'] ?? true);
+
+        return $row;
     }
 }

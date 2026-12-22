@@ -6,9 +6,9 @@ use App\Traits\ServerSideTableTrait;
 use Config\Database;
 
 /**
- * Read-Only Query Model untuk Dashboard Admin Monitoring:
+ * Read-Only Query Model untuk Dashboard Admin Monitoring (skema 17 tabel SKPL):
  * - AUDIT_LOGS (diff data_lama vs data_baru)
- * - BRIDGING_LOGS (filter status PENDING/FAILED/EXHAUSTED + pemicu Retry Dev 1)
+ * - BRIDGING_LOGS (layanan, pesan_error, status_retry + pemicu Retry Dev 1)
  */
 class MonitoringReadModel
 {
@@ -84,27 +84,48 @@ class MonitoringReadModel
             return $this->emptyEnvelope($params, 'Tabel bridging_logs (Subsistem A / Dev 1) belum tersedia.');
         }
 
+        $hasReg  = $this->db->tableExists('registrasi_antrean');
         $builder = $this->db->table('bridging_logs');
+        if ($hasReg) {
+            $builder->select('bridging_logs.*, registrasi_antrean.kode_booking')
+                ->join('registrasi_antrean', 'registrasi_antrean.id = bridging_logs.registrasi_id', 'left');
+        } else {
+            $builder->select('bridging_logs.*');
+        }
+
+        $searchCols = ['bridging_logs.layanan', 'bridging_logs.endpoint', 'bridging_logs.pesan_error'];
+        if ($hasReg) {
+            $searchCols[] = 'registrasi_antrean.kode_booking';
+        }
 
         $res = $this->paginateQuery(
             $builder,
             $params,
-            ['bridging_logs.service_name', 'bridging_logs.endpoint', 'bridging_logs.error_message', 'bridging_logs.kode_booking'],
+            $searchCols,
             [
                 'id'           => 'bridging_logs.id',
-                'service_name' => 'bridging_logs.service_name',
+                'layanan'      => 'bridging_logs.layanan',
+                'service_name' => 'bridging_logs.layanan',
                 'status_retry' => 'bridging_logs.status_retry',
-                'retry_count'  => 'bridging_logs.retry_count',
+                'http_status'  => 'bridging_logs.http_status',
                 'created_at'   => 'bridging_logs.created_at',
             ],
             [
                 'status'       => ['column' => 'bridging_logs.status_retry', 'type' => 'string'],
-                'service_name' => ['column' => 'bridging_logs.service_name', 'type' => 'string'],
+                'layanan'      => ['column' => 'bridging_logs.layanan', 'type' => 'string'],
+                'service_name' => ['column' => 'bridging_logs.layanan', 'type' => 'string'],
             ],
             'created_at',
             'desc',
             'bridging_logs.created_at'
         );
+
+        foreach ($res['data'] as &$row) {
+            $row['service_name']  = $row['layanan'];
+            $row['error_message'] = $row['pesan_error'] ?? null;
+            $row['retry_count']   = $row['retry_count'] ?? 0;
+        }
+        unset($row);
 
         $res['table_ready'] = true;
 

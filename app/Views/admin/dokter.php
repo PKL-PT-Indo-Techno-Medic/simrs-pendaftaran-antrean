@@ -10,12 +10,6 @@
     <div class="toolbar">
         <div class="filter-group">
             <input type="text" id="searchInput" class="input" placeholder="Cari kode, nama dokter, HFIS, IHS, SIP...">
-            <select id="filterPoli" class="select">
-                <option value="">Semua Poliklinik</option>
-                <?php foreach ($poliOptions as $p): ?>
-                    <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (Zona <?= esc((string) $p['zona_layanan']) ?>)</option>
-                <?php endforeach; ?>
-            </select>
             <select id="filterStatus" class="select">
                 <option value="">Semua Status</option>
                 <option value="1">Aktif</option>
@@ -36,7 +30,7 @@
                 <tr>
                     <th class="sortable" data-sort="kode_dokter">Kode ⇅</th>
                     <th class="sortable" data-sort="nama_dokter">Nama Dokter ⇅</th>
-                    <th>Poliklinik Utama</th>
+                    <th class="sortable" data-sort="spesialisasi">Spesialisasi ⇅</th>
                     <th>HFIS / IHS Practitioner</th>
                     <th>No. SIP</th>
                     <th class="sortable" data-sort="status_aktif">Status ⇅</th>
@@ -72,21 +66,12 @@
                         <input type="text" id="kode_dokter" class="input" maxlength="20" required>
                     </div>
                     <div class="form-field">
-                        <label for="poliklinik_id">Poliklinik Utama</label>
-                        <select id="poliklinik_id" class="select">
-                            <option value="">-- Pilih Poliklinik --</option>
-                            <?php foreach ($poliOptions as $p): ?>
-                                <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="spesialisasi">Spesialisasi *</label>
+                        <input type="text" id="spesialisasi" class="input" maxlength="100" required>
                     </div>
                     <div class="form-field full">
                         <label for="nama_dokter">Nama Dokter (beserta gelar) *</label>
                         <input type="text" id="nama_dokter" class="input" maxlength="150" required>
-                    </div>
-                    <div class="form-field">
-                        <label for="spesialisasi">Spesialisasi</label>
-                        <input type="text" id="spesialisasi" class="input" maxlength="100">
                     </div>
                     <div class="form-field">
                         <label for="no_sip">Nomor SIP</label>
@@ -129,20 +114,17 @@ const table = SimrsAdmin.createServerTable({
     nextSelector: '#btnNext',
     searchSelector: '#searchInput',
     perPageSelector: '#perPageSelect',
-    filterSelectors: { poli_id: '#filterPoli', status: '#filterStatus' },
+    filterSelectors: { status: '#filterStatus' },
     defaultSort: 'nama_dokter',
     defaultDir: 'asc',
-    colCount: 7,
+    colCount: 6,
     renderRow: (row) => {
         rowStore.set(Number(row.id), row);
         return `
             <tr>
                 <td><strong>${esc(row.kode_dokter)}</strong></td>
-                <td>
-                    <div><strong>${esc(row.nama_dokter)}</strong></div>
-                    <div style="font-size:12px;color:#64748b;">${esc(row.spesialisasi || '-')}</div>
-                </td>
-                <td>${row.nama_poli ? `${esc(row.nama_poli)} <span class="badge badge-info">Z${esc(row.zona_layanan)}</span>` : '-'}</td>
+                <td><strong>${esc(row.nama_dokter)}</strong></td>
+                <td>${esc(row.spesialisasi || '-')}</td>
                 <td>
                     <div>HFIS: <code>${esc(row.kode_bpjs_hfis || '-')}</code></div>
                     <div style="font-size:12px;color:#64748b;">IHS: ${esc(row.ihs_practitioner_id || '-')}</div>
@@ -178,7 +160,6 @@ window.editRow = (id) => {
     document.getElementById('kode_dokter').value = r.kode_dokter;
     document.getElementById('nama_dokter').value = r.nama_dokter;
     document.getElementById('spesialisasi').value = r.spesialisasi || '';
-    document.getElementById('poliklinik_id').value = r.poliklinik_id || '';
     document.getElementById('kode_bpjs_hfis').value = r.kode_bpjs_hfis || '';
     document.getElementById('ihs_practitioner_id').value = r.ihs_practitioner_id || '';
     document.getElementById('no_sip').value = r.no_sip || '';
@@ -203,7 +184,6 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         kode_dokter: document.getElementById('kode_dokter').value,
         nama_dokter: document.getElementById('nama_dokter').value,
         spesialisasi: document.getElementById('spesialisasi').value,
-        poliklinik_id: document.getElementById('poliklinik_id').value || null,
         kode_bpjs_hfis: document.getElementById('kode_bpjs_hfis').value,
         ihs_practitioner_id: document.getElementById('ihs_practitioner_id').value,
         no_sip: document.getElementById('no_sip').value,

@@ -9,11 +9,11 @@
     <div class="card-panel-body">
     <div class="toolbar">
         <div class="filter-group">
-            <input type="text" id="searchInput" class="input" placeholder="Cari kode, nama loket, lokasi...">
+            <input type="text" id="searchInput" class="input" placeholder="Cari kode atau nama loket...">
             <select id="filterZona" class="select">
                 <option value="">Semua Zona</option>
-                <option value="1">Zona 1</option>
-                <option value="2">Zona 2</option>
+                <option value="ZONA_1">Zona 1</option>
+                <option value="ZONA_2">Zona 2</option>
             </select>
             <select id="filterTipe" class="select">
                 <option value="">Semua Tipe Loket</option>
@@ -44,8 +44,7 @@
                     <th class="sortable" data-sort="nama_loket">Nama Loket ⇅</th>
                     <th class="sortable" data-sort="zona_layanan">Zona ⇅</th>
                     <th class="sortable" data-sort="tipe_loket">Tipe Loket ⇅</th>
-                    <th>Lokasi / Lantai</th>
-                    <th class="sortable" data-sort="status_aktif">Status ⇅</th>
+                    <th class="sortable" data-sort="status_buka">Status Buka ⇅</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -80,8 +79,8 @@
                     <div class="form-field">
                         <label for="zona_layanan">Zona Layanan *</label>
                         <select id="zona_layanan" class="select" required>
-                            <option value="1">Zona 1</option>
-                            <option value="2">Zona 2</option>
+                            <option value="ZONA_1">Zona 1</option>
+                            <option value="ZONA_2">Zona 2</option>
                         </select>
                     </div>
                     <div class="form-field full">
@@ -98,12 +97,9 @@
                         </select>
                     </div>
                     <div class="form-field">
-                        <label for="lokasi_lantai">Lokasi / Lantai</label>
-                        <input type="text" id="lokasi_lantai" class="input" maxlength="50">
-                    </div>
-                    <div class="form-field full">
+                        <label>Status Buka</label>
                         <div class="checkbox-row">
-                            <input type="checkbox" id="status_aktif" checked> <label for="status_aktif" style="margin:0;">Loket Aktif</label>
+                            <input type="checkbox" id="status_buka" checked> <label for="status_buka" style="margin:0;">Loket Buka</label>
                         </div>
                     </div>
                 </div>
@@ -133,20 +129,20 @@ const table = SimrsAdmin.createServerTable({
     filterSelectors: { zona_layanan: '#filterZona', tipe_loket: '#filterTipe', status: '#filterStatus' },
     defaultSort: 'zona_layanan',
     defaultDir: 'asc',
-    colCount: 7,
+    colCount: 6,
     renderRow: (row) => {
         rowStore.set(Number(row.id), row);
+        const zonaLabel = String(row.zona_layanan || '').replace('_', ' ');
         return `
             <tr>
                 <td><strong>${esc(row.kode_loket)}</strong></td>
                 <td>${esc(row.nama_loket)}</td>
-                <td><span class="badge badge-info">Zona ${esc(row.zona_layanan)}</span></td>
+                <td><span class="badge badge-info">${esc(zonaLabel)}</span></td>
                 <td><span class="badge badge-warning">${esc(row.tipe_loket)}</span></td>
-                <td>${esc(row.lokasi_lantai || '-')}</td>
-                <td><span class="badge ${row.status_aktif ? 'badge-success' : 'badge-danger'}">${row.status_aktif ? 'Aktif' : 'Nonaktif'}</span></td>
+                <td><span class="badge ${row.status_buka ? 'badge-success' : 'badge-danger'}">${row.status_buka ? 'Buka' : 'Tutup'}</span></td>
                 <td>
                     <button class="btn btn-outline btn-sm" onclick="editRow(${Number(row.id)})">Ubah</button>
-                    <button class="btn btn-outline btn-sm" onclick="toggleRow(${Number(row.id)})">${row.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                    <button class="btn btn-outline btn-sm" onclick="toggleRow(${Number(row.id)})">${row.status_buka ? 'Tutup' : 'Buka'}</button>
                 </td>
             </tr>
         `;
@@ -161,7 +157,7 @@ document.getElementById('btnAdd').addEventListener('click', () => {
     document.getElementById('modalTitle').textContent = 'Tambah Loket Admisi';
     document.getElementById('entityForm').reset();
     document.getElementById('fieldId').value = '';
-    document.getElementById('status_aktif').checked = true;
+    document.getElementById('status_buka').checked = true;
     document.getElementById('formModal').classList.add('open');
 });
 
@@ -174,8 +170,7 @@ window.editRow = (id) => {
     document.getElementById('nama_loket').value = r.nama_loket;
     document.getElementById('zona_layanan').value = r.zona_layanan;
     document.getElementById('tipe_loket').value = r.tipe_loket;
-    document.getElementById('lokasi_lantai').value = r.lokasi_lantai || '';
-    document.getElementById('status_aktif').checked = !!r.status_aktif;
+    document.getElementById('status_buka').checked = !!r.status_buka;
     document.getElementById('formModal').classList.add('open');
 };
 
@@ -197,8 +192,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         nama_loket: document.getElementById('nama_loket').value,
         zona_layanan: document.getElementById('zona_layanan').value,
         tipe_loket: document.getElementById('tipe_loket').value,
-        lokasi_lantai: document.getElementById('lokasi_lantai').value,
-        status_aktif: document.getElementById('status_aktif').checked,
+        status_buka: document.getElementById('status_buka').checked,
     };
     try {
         const url = id ? `<?= base_url('api/admin/loket') ?>/${id}` : '<?= base_url('api/admin/loket') ?>';

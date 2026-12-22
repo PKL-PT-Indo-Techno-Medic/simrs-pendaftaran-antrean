@@ -103,10 +103,6 @@
                         <label for="kuota_non_jkn_maks">Kuota Non-JKN Maks * (Terpakai: <span id="nonJknUsedLabel">0</span>)</label>
                         <input type="number" id="kuota_non_jkn_maks" class="input" min="0" required>
                     </div>
-                    <div class="form-field full">
-                        <label for="catatan">Catatan (mis. alasan cuti/tutup)</label>
-                        <input type="text" id="catatan" class="input" maxlength="255">
-                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -156,7 +152,6 @@ const table = SimrsAdmin.createServerTable({
                 <td><strong>${esc(row.kuota_non_jkn_terpakai)} / ${esc(row.kuota_non_jkn_maks)}</strong> <span style="font-size:12px;color:#64748b;">(sisa ${esc(row.sisa_non_jkn)})</span></td>
                 <td>
                     <span class="badge ${statusCls}">${esc(row.status_slot)}</span>
-                    ${row.catatan ? `<div style="font-size:11px;color:#64748b;">${esc(row.catatan)}</div>` : ''}
                 </td>
                 <td>
                     <button class="btn btn-outline btn-sm" onclick="openSlotModal(${Number(row.id)})">Atur Slot</button>
@@ -204,7 +199,6 @@ window.openSlotModal = (id) => {
     document.getElementById('kuota_non_jkn_maks').value = r.kuota_non_jkn_maks;
     document.getElementById('kuota_non_jkn_maks').min = r.kuota_non_jkn_terpakai;
     document.getElementById('nonJknUsedLabel').textContent = r.kuota_non_jkn_terpakai;
-    document.getElementById('catatan').value = r.catatan || '';
     document.getElementById('slotModal').classList.add('open');
 };
 
@@ -218,7 +212,6 @@ document.getElementById('slotForm').addEventListener('submit', async (e) => {
                 status_slot: document.getElementById('status_slot').value,
                 kuota_jkn_maks: document.getElementById('kuota_jkn_maks').value,
                 kuota_non_jkn_maks: document.getElementById('kuota_non_jkn_maks').value,
-                catatan: document.getElementById('catatan').value,
             }
         });
         SimrsAdmin.toast(res.message);

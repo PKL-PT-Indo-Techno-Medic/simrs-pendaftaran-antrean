@@ -34,13 +34,13 @@ class AntreanLoketController extends BaseAdminApiController
      */
     public function ambilTiket(): ResponseInterface
     {
-        $raw             = $this->getPayload();
-        $zonaLayanan     = (int) ($raw['zona_layanan'] ?? 1);
-        $jenisAntrean    = (string) ($raw['jenis_antrean'] ?? 'BARU');
-        $catatanEskalasi = isset($raw['catatan_eskalasi']) ? (string) $raw['catatan_eskalasi'] : null;
+        $raw          = $this->getPayload();
+        $rawZona      = strtoupper(trim((string) ($raw['zona_layanan'] ?? '1')));
+        $zonaLayanan  = str_contains($rawZona, '2') ? 2 : 1;
+        $jenisAntrean = (string) ($raw['jenis_antrean'] ?? 'BARU');
 
         try {
-            $res = (new AntreanLoketService())->ambilTiket($zonaLayanan, $jenisAntrean, $catatanEskalasi);
+            $res = (new AntreanLoketService())->ambilTiket($zonaLayanan, $jenisAntrean);
 
             return $this->jsonSuccess([
                 'message'   => 'Tiket ' . $res['ticket']['kode_tiket'] . ' berhasil dicetak (Task ID 1 tercatat).',
@@ -178,8 +178,9 @@ class AntreanLoketController extends BaseAdminApiController
             return $this->jsonError('Validasi form eskalasi loket gagal.', 422, $validation->getErrors());
         }
 
-        $ticket = (new AntreanLoketModel())->find((int) $raw['antrean_loket_id']);
-        if (! $ticket || $ticket['status_antrean'] !== 'DIPANGGIL') {
+        $ticket       = (new AntreanLoketModel())->find((int) $raw['antrean_loket_id']);
+        $ticketStatus = (string) ($ticket['status_panggil'] ?? $ticket['status_antrean'] ?? '');
+        if (! $ticket || $ticketStatus !== 'DIPANGGIL') {
             return $this->jsonError('Tiket antrean loket harus berstatus DIPANGGIL sebelum ditautkan ke registrasi.', 422);
         }
 
@@ -213,7 +214,7 @@ class AntreanLoketController extends BaseAdminApiController
             'petugas_id'       => (int) ($user['id'] ?? 0),
         ];
 
-        $result = (new CoreBridgeClient())->forwardLoketEscalationRegistration($payload);
+        $result = Services::coreBridge()->forwardLoketEscalationRegistration($payload);
         if (! $result['ok']) {
             return $this->jsonError($result['message'], $result['http_status'], $result['data'] ?? []);
         }

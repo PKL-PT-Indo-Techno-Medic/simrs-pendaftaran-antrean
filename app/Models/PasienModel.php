@@ -13,20 +13,16 @@ class PasienModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
     protected $useTimestamps = false;
-    protected $createdField  = 'created_at';
-    protected $updatedField  = 'updated_at';
     protected $allowedFields = [
         'no_rm',
         'nik',
         'no_bpjs',
         'ihs_patient_id',
         'nama_lengkap',
-        'tempat_lahir',
         'tgl_lahir',
         'jenis_kelamin',
         'no_hp',
         'alamat',
-        'is_darurat_bayi',
         'status_pasien',
         'merged_to_id',
     ];
@@ -42,6 +38,15 @@ class PasienModel extends Model
     {
         $builder = $this->db->table('pasien');
 
+        if (isset($params['is_darurat_bayi']) && $params['is_darurat_bayi'] !== '') {
+            $darurat = $this->parseFilterBool($params['is_darurat_bayi']);
+            if ($darurat === true) {
+                $builder->where('pasien.nik IS NULL');
+            } elseif ($darurat === false) {
+                $builder->where('pasien.nik IS NOT NULL');
+            }
+        }
+
         $result = $this->paginateQuery(
             $builder,
             $params,
@@ -55,16 +60,18 @@ class PasienModel extends Model
                 'created_at'    => 'pasien.created_at',
             ],
             [
-                'status'          => ['column' => 'pasien.status_pasien', 'type' => 'string'],
-                'jenis_kelamin'   => ['column' => 'pasien.jenis_kelamin', 'type' => 'string'],
-                'is_darurat_bayi' => ['column' => 'pasien.is_darurat_bayi', 'type' => 'bool'],
+                'status'        => ['column' => 'pasien.status_pasien', 'type' => 'string'],
+                'jenis_kelamin' => ['column' => 'pasien.jenis_kelamin', 'type' => 'string'],
             ],
             'created_at',
             'desc',
             'pasien.created_at'
         );
 
-        $result['data'] = $this->normalizeBooleans($result['data'], ['is_darurat_bayi']);
+        foreach ($result['data'] as &$row) {
+            $row['is_darurat_bayi'] = empty($row['nik']);
+        }
+        unset($row);
 
         return $result;
     }
@@ -85,7 +92,7 @@ class PasienModel extends Model
         }
 
         $builder = $this->db->table('pasien')
-            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tempat_lahir, tgl_lahir, jenis_kelamin, no_hp, is_darurat_bayi, status_pasien, merged_to_id');
+            ->select('id, no_rm, nik, no_bpjs, ihs_patient_id, nama_lengkap, tgl_lahir, jenis_kelamin, no_hp, alamat, status_pasien, merged_to_id');
 
         if (! $includeMerged) {
             $builder->where('status_pasien !=', 'MERGED');
@@ -104,7 +111,11 @@ class PasienModel extends Model
             ->get()
             ->getResultArray();
 
-        $rows      = $this->normalizeBooleans($rows, ['is_darurat_bayi']);
+        foreach ($rows as &$row) {
+            $row['is_darurat_bayi'] = empty($row['nik']);
+        }
+        unset($row);
+
         $elapsedMs = round((microtime(true) - $start) * 1000, 2);
 
         return [

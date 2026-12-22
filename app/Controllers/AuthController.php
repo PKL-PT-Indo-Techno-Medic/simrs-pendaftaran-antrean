@@ -62,10 +62,22 @@ class AuthController extends BaseController
             'last_login_at' => date('Y-m-d H:i:s'),
         ]);
 
+        $pasienId = ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null;
+        if ($pasienId === null && strtoupper((string) ($user['kode_role'] ?? '')) === 'PASIEN') {
+            $pasienRow = model('PasienModel')
+                ->where('status_pasien', 'AKTIF')
+                ->groupStart()
+                    ->where('no_rm', $user['username'])
+                    ->orWhere('LOWER(nama_lengkap)', strtolower((string) $user['nama_lengkap']))
+                ->groupEnd()
+                ->first();
+            $pasienId = $pasienRow ? (int) $pasienRow['id'] : null;
+        }
+
         $session->set('user', [
             'id'           => (int) $user['id'],
             'role_id'      => (int) $user['role_id'],
-            'pasien_id'    => ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null,
+            'pasien_id'    => $pasienId,
             'username'     => $user['username'],
             'nama_lengkap' => $user['nama_lengkap'],
             'kode_role'    => $user['kode_role'],

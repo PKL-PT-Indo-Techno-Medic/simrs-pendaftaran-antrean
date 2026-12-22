@@ -1,13 +1,11 @@
 <?php
-/**
- * @var \CodeIgniter\View\View $this
- * @var list<array<string, mixed>> $poliOptions
- * @var list<array<string, mixed>> $dokterOptions
- */
+/** @var \CodeIgniter\View\View $this */
+/** @var array<int, array<string, mixed>> $poliOptions */
+/** @var array<int, array<string, mixed>> $dokterOptions */
 ?>
-<?= $this->extend('layouts/admin') ?>
+<?php $this->extend('layouts/admin'); ?>
 
-<?= $this->section('content') ?>
+<?php $this->section('content'); ?>
 <div class="card card-panel" id="jadwalPanel" data-api-url="<?= esc(base_url('api/admin/jadwal-dokter'), 'attr') ?>">
     <div class="card-header-blue">
         <span>Tabel Jadwal Dokter</span>
@@ -20,7 +18,7 @@
             <select id="filterPoli" class="select">
                 <option value="">Semua Poliklinik</option>
                 <?php foreach ($poliOptions as $p): ?>
-                    <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?></option>
+                    <option value="<?= esc((string) $p['id'], 'attr') ?>"><?= esc((string) $p['nama_poli']) ?></option>
                 <?php endforeach; ?>
             </select>
             <select id="filterHari" class="select">
@@ -90,7 +88,7 @@
                         <select id="dokter_id" class="select" required>
                             <option value="">-- Pilih Dokter --</option>
                             <?php foreach ($dokterOptions as $d): ?>
-                                <option value="<?= esc((string) $d['id']) ?>"><?= esc($d['nama_dokter']) ?> (<?= esc($d['kode_dokter_rs'] ?? $d['kode_dokter'] ?? '-') ?>)</option>
+                                <option value="<?= esc((string) $d['id'], 'attr') ?>"><?= esc((string) $d['nama_dokter']) ?> (<?= esc((string) ($d['kode_dokter_rs'] ?? $d['kode_dokter'] ?? '-')) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -100,11 +98,12 @@
                             <option value="">-- Pilih Poliklinik --</option>
                             <?php foreach ($poliOptions as $p): ?>
                                 <?php
-                                $zonaLabel = str_starts_with(strtoupper((string) $p['zona_layanan']), 'ZONA_')
-                                    ? 'Zona ' . substr((string) $p['zona_layanan'], 5)
-                                    : 'Zona ' . $p['zona_layanan'];
+                                $zonaRaw   = (string) ($p['zona_layanan'] ?? '');
+                                $zonaLabel = str_starts_with(strtoupper($zonaRaw), 'ZONA_')
+                                    ? 'Zona ' . substr($zonaRaw, 5)
+                                    : 'Zona ' . $zonaRaw;
                                 ?>
-                                <option value="<?= esc((string) $p['id']) ?>"><?= esc($p['nama_poli']) ?> (<?= esc($zonaLabel) ?>)</option>
+                                <option value="<?= esc((string) $p['id'], 'attr') ?>"><?= esc((string) $p['nama_poli']) ?> (<?= esc($zonaLabel) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -163,9 +162,9 @@
         </form>
     </div>
 </div>
-<?= $this->endSection() ?>
+<?php $this->endSection(); ?>
 
-<?= $this->section('scripts') ?>
+<?php $this->section('scripts'); ?>
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
@@ -283,4 +282,4 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
     }
 });
 </script>
-<?= $this->endSection() ?>
+<?php $this->endSection(); ?>

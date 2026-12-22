@@ -5,7 +5,7 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 
 // =========================================================================
-// 1. RUTE WEB UI, MASTER DATA, E-PASIEN, APM, LOKET, DISPLAY TV & LAPORAN (DEV 2)
+// RUTE WEB UI, MASTER DATA, E-PASIEN, APM, LOKET, DISPLAY TV & LAPORAN (DEV 2)
 // =========================================================================
 $routes->get('/', 'Home::index');
 $routes->get('display-tv', 'LoketPageController::displayTv');

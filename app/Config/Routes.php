@@ -60,6 +60,16 @@ $routes->group('api/v1', static function ($routes) {
     $routes->post('bridging/satusehat/patients/(:num)/sync', 'Api\BridgingController::syncSatuSehatPatient/$1', [
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
     ]);
+
+    $routes->get('admin/bridging-logs', 'Api\BridgingAdminController::index', [
+        'filter' => ['jwt', 'rbac:ADMIN'],
+    ]);
+    $routes->post('admin/bridging-logs/(:num)/retry', 'Api\BridgingAdminController::retrySingle/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN'],
+    ]);
+    $routes->post('admin/bridging/retry-batch', 'Api\BridgingAdminController::retryBatch', [
+        'filter' => ['jwt', 'rbac:ADMIN'],
+    ]);
 });
 
 

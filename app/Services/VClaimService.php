@@ -180,7 +180,12 @@ class VClaimService
         $cekPeserta = $this->cekPeserta($reg['no_bpjs'], $reg['tgl_periksa'], $registrasiId, $simulateTimeout);
         if (! $cekPeserta['success']) {
             if (($cekPeserta['is_transient'] ?? false) === true) {
-                $this->markPendingBridging($registrasiId, $reg['status_antrean'], $actorUser, $ipAddress);
+                $this->markPendingBridging($registrasiId, $reg['status_antrean'], [
+                    'kode_booking'     => $kodeBooking,
+                    'no_rujukan'       => $noRujukan,
+                    'status_biometrik' => $statusBiometrik,
+                ], $actorUser, $ipAddress);
+
                 return [
                     'success'     => false,
                     'http_status' => 202,
@@ -243,7 +248,11 @@ class VClaimService
 
         if (! $insertRes['success']) {
             if (($insertRes['is_transient'] ?? false) === true) {
-                $this->markPendingBridging($registrasiId, $reg['status_antrean'], $actorUser, $ipAddress);
+                $this->markPendingBridging($registrasiId, $reg['status_antrean'], [
+                    'kode_booking'     => $kodeBooking,
+                    'no_rujukan'       => $noRujukan,
+                    'status_biometrik' => $statusBiometrik,
+                ], $actorUser, $ipAddress);
                 return [
                     'success'     => false,
                     'http_status' => 202,
@@ -568,8 +577,13 @@ class VClaimService
         ];
     }
 
-    private function markPendingBridging(int $registrasiId, string $currentStatus, array $actorUser, string $ipAddress): void
-    {
+    private function markPendingBridging(
+        int $registrasiId,
+        string $currentStatus,
+        array $retryPayload,
+        array $actorUser,
+        string $ipAddress
+    ): void {
         if (VisitStateMachine::canTransition($currentStatus, VisitStateMachine::STATUS_PENDING_BRIDGING)) {
             $this->db->query(
                 "UPDATE registrasi_antrean SET status_antrean = 'PENDING_BRIDGING' WHERE id = ?",
@@ -585,7 +599,20 @@ class VClaimService
                 $ipAddress
             );
         }
+
+        // Simpan konteks replay pada log PENDING terbaru agar worker bisa menerbitkan SEP ulang otomatis
+        $this->db->query(
+            "UPDATE bridging_logs
+             SET request_masked = ?::jsonb
+             WHERE id = (
+                 SELECT id FROM bridging_logs
+                 WHERE registrasi_id = ? AND layanan = 'VCLAIM' AND status_retry = 'PENDING'
+                 ORDER BY id DESC LIMIT 1
+             )",
+            [json_encode($retryPayload, JSON_UNESCAPED_UNICODE), $registrasiId]
+        );
     }
+
 
     private function logBridging(
         ?int $registrasiId,

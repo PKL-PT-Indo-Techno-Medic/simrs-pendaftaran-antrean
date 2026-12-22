@@ -34,6 +34,8 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+        'jwt'  => \App\Filters\JwtAuthFilter::class,
+        'rbac' => \App\Filters\RbacFilter::class,
     ];
 
     /**

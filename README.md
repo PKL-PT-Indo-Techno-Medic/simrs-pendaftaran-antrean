@@ -1,4 +1,4 @@
-# SIMRS — Modul Pendaftaran Pasien Multi-Channel & Manajemen Antrean Terintegrasi BPJS (Titik 1)
+# SIMRS - Modul Pendaftaran Pasien Multi-Channel & Manajemen Antrean Terintegrasi BPJS (Titik 1)
 
 Sistem informasi manajemen pendaftaran rawat jalan multi-kanal (**E-Pasien, Kios APM, Mobile JKN, dan Loket Admisi**) berbasis **CodeIgniter 4 + PostgreSQL 16+** yang dirancang mengacu pada standar **PMK No. 24 Tahun 2022**, **UU No. 27 Tahun 2022 (UU PDP)**, spesifikasi **BPJS VClaim V2 & Antrol V2**, serta alur operasional nyata **RSUD Panembahan Senopati Bantul** dan **RSUP Dr. Sardjito Yogyakarta**.
 

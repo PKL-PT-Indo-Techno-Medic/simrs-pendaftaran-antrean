@@ -1,4 +1,4 @@
-# SIMRS — Modul Pendaftaran Pasien Multi-Channel & Manajemen Antrean Terintegrasi BPJS (Titik 1)
+# SIMRS - Modul Pendaftaran Pasien Multi-Channel & Manajemen Antrean Terintegrasi BPJS (Titik 1)
 
 Sistem informasi manajemen pendaftaran rawat jalan multi-kanal (**E-Pasien, Kios APM, Mobile JKN, dan Loket Admisi**) berbasis **CodeIgniter 4 + PostgreSQL 16+** yang dirancang mengacu pada standar **PMK No. 24 Tahun 2022**, **UU No. 27 Tahun 2022 (UU PDP)**, spesifikasi **BPJS VClaim V2 & Antrol V2**, serta alur operasional nyata **RSUD Panembahan Senopati Bantul** dan **RSUP Dr. Sardjito Yogyakarta**.
 
@@ -97,17 +97,6 @@ php spark serve
 ```
 
 Akses `http://localhost:8080/api/health-db` untuk memverifikasi 17 tabel PostgreSQL aktif.
-
----
-
-## Akun Pengujian Bawaan (`InitAuthSeeder`)
-
-| Role | Username | Password |
-| :--- | :--- | :--- |
-| `ADMIN` | `admin_rs` | `Password123!` |
-| `ADMISI` | `admisi_01` | `Password123!` |
-| `APM_KIOSK` | `apm_lobi_01` | `Password123!` |
-| `PASIEN` | `pasien_demo` | `Password123!` |
 
 ---
 

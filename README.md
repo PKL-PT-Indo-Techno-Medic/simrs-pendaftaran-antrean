@@ -100,25 +100,6 @@ Akses `http://localhost:8080/api/health-db` untuk memverifikasi 17 tabel Postgre
 
 ---
 
-## Ringkasan Endpoint API Utama (`/api/v1`)
-
-| Method & Endpoint | Role Diizinkan | Fungsi |
-| :--- | :--- | :--- |
-| `POST /auth/login` | Publik | Login JWT + Anti Brute-Force Rate Limit |
-| `GET /auth/me` & `POST /auth/logout` | Semua Role | Info sesi aktif & pencatatan logout audit |
-| `POST /registrations` | Semua Role | Pendaftaran multi-channel (`FOR UPDATE` Row Lock) |
-| `GET /registrations` | `ADMIN`, `ADMISI` | Daftar kunjungan (Pagination & Multi-Filter) |
-| `POST /registrations/{kode}/checkin` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Check-in Hari-H + State Machine |
-| `POST /registrations/{kode}/cancel` | `ADMIN`, `ADMISI`, `PASIEN` | Pembatalan atomik + restorasi kuota + Task ID 99 |
-| `PATCH /registrations/{kode}/status` | `ADMIN`, `ADMISI` | Transisi status (`DIPANGGIL` → `SELESAI`) |
-| `POST /patients/merge` | `ADMIN`, `ADMISI` | Gabung No. RM ganda IGD tanpa hapus riwayat |
-| `POST /bridging/vclaim/sep` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Validasi VClaim + Rujukan + Terbit SEP + Fallback |
-| `POST /bridging/antrol/task` | `ADMIN`, `ADMISI`, `APM_KIOSK` | Kirim Task ID berurutan (1–7, 99) |
-| `POST /bridging/satusehat/patients/{id}/sync` | `ADMIN`, `ADMISI` | Sinkronisasi `ihs_patient_id` SATUSEHAT |
-| `GET /admin/bridging-logs` & `POST .../retry` | `ADMIN` | Monitoring error & pemicu manual retry |
-
----
-
 ## Worker CLI & Pengujian Konkurensi (TC-01)
 
 ```bash

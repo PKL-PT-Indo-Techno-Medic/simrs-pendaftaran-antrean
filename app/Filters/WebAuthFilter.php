@@ -2,7 +2,6 @@
 
 namespace App\Filters;
 
-use App\Models\PasienModel;
 use App\Models\UserModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -53,24 +52,15 @@ class WebAuthFilter implements FilterInterface
             return $this->denyUnauthorized($request, 'Akun Anda sudah tidak aktif.');
         }
 
-        // Sinkronkan profil & role terbaru dari DB (pertahankan pasien_id untuk PASIEN)
+        // Sinkronkan profil & role terbaru dari DB (pertahankan pasien_id deterministik untuk PASIEN)
         $currentRole = strtoupper((string) $dbUser['kode_role']);
         $sessionUser = $session->get('user');
-        $pasienId    = is_array($sessionUser) && ! empty($sessionUser['pasien_id'])
-            ? (int) $sessionUser['pasien_id']
-            : null;
-        if ($pasienId === null && $currentRole === 'PASIEN') {
-            $cleanNama = trim((string) preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $dbUser['nama_lengkap']));
-            $pasienRow = (new PasienModel())
-                ->where('status_pasien', 'AKTIF')
-                ->groupStart()
-                    ->where('no_rm', $dbUser['username'])
-                    ->orWhere('LOWER(nama_lengkap)', strtolower((string) $dbUser['nama_lengkap']))
-                    ->orWhere('LOWER(nama_lengkap)', strtolower($cleanNama))
-                ->groupEnd()
-                ->first();
-            $pasienId = is_array($pasienRow) ? (int) $pasienRow['id'] : null;
-        }
+        $pasienId    = $currentRole === 'PASIEN'
+            ? (new UserModel())->resolvePasienIdForUser(array_merge(
+                $dbUser,
+                ['pasien_id' => is_array($sessionUser) ? ($sessionUser['pasien_id'] ?? null) : null]
+            ))
+            : (is_array($sessionUser) && ! empty($sessionUser['pasien_id']) ? (int) $sessionUser['pasien_id'] : null);
 
         $safeUser = [
             'id'           => (int) $dbUser['id'],

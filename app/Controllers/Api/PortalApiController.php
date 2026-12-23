@@ -85,7 +85,24 @@ class PortalApiController extends BaseAdminApiController
             'estimasi_jam'     => $selectedSlot['estimasi_jam'],
         ];
 
-        $res = Services::coreBridge()->forwardPortalBooking($payload);
+        try {
+            $res = Services::coreBridge()->forwardPortalBooking($payload);
+        } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            if (
+                str_contains($msg, '23505')
+                || str_contains($msg, 'sudah terdaftar aktif')
+                || str_contains($msg, 'uq_reg_pasien_kuota_aktif')
+            ) {
+                $cleanMsg = preg_replace('/^.*ERROR:\s*/s', '', $msg);
+                $cleanMsg = trim(explode("\n", (string) $cleanMsg)[0]);
+
+                return $this->jsonError($cleanMsg !== '' ? $cleanMsg : 'Anda sudah memiliki pendaftaran aktif pada tanggal tersebut.', 409);
+            }
+
+            return $this->jsonError('Terjadi kesalahan saat memproses pendaftaran: ' . $msg, 500);
+        }
+
         if (! $res['ok']) {
             return $this->jsonError($res['message'], $res['http_status'], $res['data'] ?? []);
         }

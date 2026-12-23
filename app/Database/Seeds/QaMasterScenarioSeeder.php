@@ -187,6 +187,7 @@ class QaMasterScenarioSeeder extends Seeder
                 ['RM-0004', '3402011111880004', '0001234567000', null, 'Dedi Tunggakan', '1988-11-11', 'L', '081200000004', 'Jl. Wates KM 8, Kasihan'],
                 ['RM-0005', null, null, null, 'Mr. X (Darurat IGD)', null, 'U', null, 'Pasien Tanpa Identitas IGD'],
                 ['RM-0006', '3402010505990006', '0001234567896', null, 'Eko Pasien Baru', '1999-05-05', 'L', '081200000006', 'Jl. Wonosari KM 6, Banguntapan'],
+                ['RM-0007', '3402011204900007', '0001234567807', 'P10000000007', 'Dewi Lestari (Demo CheckedIn)', '1990-04-12', 'P', '081200000007', 'Jl. Imogiri Timur, Bantul'],
             ];
             foreach ($pasiens as [$noRm, $nik, $noBpjs, $ihsId, $nama, $tglLahir, $jk, $hp, $alamat]) {
                 $pasienIds[$noRm] = $this->insertReturningId(
@@ -287,6 +288,13 @@ class QaMasterScenarioSeeder extends Seeder
                  ) VALUES (?, ?, 'FKTP', '01230002', 'Puskesmas Sewon II', 'INT', 'E11.9', ?, ?, 'AKTIF') RETURNING id",
                 [$pasienIds['RM-0002'], '01230001-AKTIF-002', $now->modify('-3 days')->format('Y-m-d'), $now->modify('+87 days')->format('Y-m-d')]
             );
+            $rujukanIds['01230001-AKTIF-003'] = $this->insertReturningId(
+                "INSERT INTO rujukan_bpjs (
+                    pasien_id, no_rujukan, jenis_rujukan, kode_faskes_perujuk, nama_faskes_perujuk,
+                    kode_poli_tujuan_bpjs, kode_diagnosa_icd10, tgl_rujukan, tgl_habis_berlaku, status_rujukan
+                 ) VALUES (?, ?, 'FKTP', '01230003', 'Puskesmas Jetis', 'INT', 'I10', ?, ?, 'AKTIF') RETURNING id",
+                [$pasienIds['RM-0007'], '01230001-AKTIF-003', $now->modify('-2 days')->format('Y-m-d'), $now->modify('+88 days')->format('Y-m-d')]
+            );
 
             // =================================================================
             // 8. ANTREAN_LOKET (3 baris — Hari Ini)
@@ -368,7 +376,8 @@ class QaMasterScenarioSeeder extends Seeder
                 ]
             );
 
-            // Booking #3: Hari Ini Jadwal #1, Pasien #1 Budi (BPJS), CHECKED_IN -> disertai SEP + Task 3
+            // Booking #3: Hari Ini Jadwal #1, Pasien #7 Dewi Lestari (BPJS), CHECKED_IN -> disertai SEP + Task 3
+            // Dipisah dari RM-0001 (Budi Santoso / pasien_demo) agar akun E-Pasien bersih untuk uji daftar online!
             $regIds['BK-DEMO-CHECKEDIN'] = $this->insertReturningId(
                 "INSERT INTO registrasi_antrean (
                     no_rawat, kode_booking, pasien_id, kuota_harian_id, penjamin_id, antrean_loket_id,
@@ -377,7 +386,7 @@ class QaMasterScenarioSeeder extends Seeder
                  ) VALUES (?, 'BK-DEMO-CHECKEDIN', ?, ?, ?, NULL, ?, 'APM', 1, 'INT-003', ?, ?, 'CHECKED_IN', NULL, 'enc-demo-0001', ?) RETURNING id",
                 [
                     "{$rawatDate}/000003",
-                    $pasienIds['RM-0001'],
+                    $pasienIds['RM-0007'],
                     $kuotaIds[1],
                     $penjaminIds['BPJS'],
                     $userIds['apm_lobi_01'],
@@ -455,8 +464,8 @@ class QaMasterScenarioSeeder extends Seeder
                         'poli'     => 'Penyakit Dalam',
                         'diagnosa' => 'I10 - Essential (primary) hypertension',
                         'peserta'  => [
-                            'noKartu'  => '0001234567891',
-                            'nama'     => 'Budi Santoso',
+                            'noKartu'  => '0001234567807',
+                            'nama'     => 'Dewi Lestari (Demo CheckedIn)',
                             'hakKelas' => 'Kelas 1',
                         ],
                     ],
@@ -468,7 +477,7 @@ class QaMasterScenarioSeeder extends Seeder
                     registrasi_id, rujukan_id, no_sep, kode_diagnosa_awal, kelas_hak,
                     status_biometrik, payload_response_raw, status_sep, tgl_terbit
                  ) VALUES (?, ?, 'SEP-DEMO-0001', 'I10', '1', 'VALID', ?::jsonb, 'AKTIF', ?)",
-                [$regIds['BK-DEMO-CHECKEDIN'], $rujukanIds['01230001-AKTIF-001'], $sepPayload, $nowTs]
+                [$regIds['BK-DEMO-CHECKEDIN'], $rujukanIds['01230001-AKTIF-003'], $sepPayload, $nowTs]
             );
 
             // =================================================================
@@ -527,9 +536,9 @@ class QaMasterScenarioSeeder extends Seeder
                     $regIds['BK-DEMO-CHECKEDIN'],
                     json_encode([
                         'kode_booking'   => 'BK-DEMO-CHECKEDIN',
-                        'no_rm'          => 'RM-0001',
-                        'nik_masked'     => '3402********0001',
-                        'no_bpjs_masked' => '0001*****7891',
+                        'no_rm'          => 'RM-0007',
+                        'nik_masked'     => '3402********0007',
+                        'no_bpjs_masked' => '0001*****7807',
                         'status_antrean' => 'CHECKED_IN',
                     ], JSON_UNESCAPED_UNICODE),
                     $nowTs,
@@ -578,7 +587,7 @@ class QaMasterScenarioSeeder extends Seeder
         echo "\n[KODE BOOKING SIAP UJI]\n";
         echo "  #{$regIds['BK-DEMO-APM-BPJS']}  BK-DEMO-APM-BPJS   | Hari Ini | Ani (BPJS)   | BOOKED           -> Check-in & SEP APM\n";
         echo "  #{$regIds['BK-DEMO-APM-UMUM']}  BK-DEMO-APM-UMUM   | Hari Ini | Citra (UMUM) | BOOKED           -> Check-in / Batal\n";
-        echo "  #{$regIds['BK-DEMO-CHECKEDIN']}  BK-DEMO-CHECKEDIN  | Hari Ini | Budi (BPJS)  | CHECKED_IN + SEP -> Panggil Poli & Cetak Ulang\n";
+        echo "  #{$regIds['BK-DEMO-CHECKEDIN']}  BK-DEMO-CHECKEDIN  | Hari Ini | Dewi (BPJS)  | CHECKED_IN + SEP -> Panggil Poli & Cetak Ulang\n";
         echo "  #{$regIds['BK-DEMO-RETRY']}  BK-DEMO-RETRY      | {$tglH10} | Ani (BPJS)   | PENDING_BRIDGING -> Monitor Bridging Retry\n";
         echo "  #{$regIds['BK-DEMO-MRX']}  BK-DEMO-MRX        | {$tglH10} | Mr. X (UMUM) | BOOKED           -> Uji Merge ke RM-0001\n";
         echo "  #{$regIds['BK-DEMO-TC06']}  BK-DEMO-TC06       | {$tglH10} | Eko (BPJS)   | BOOKED + L1-002  -> Uji TC-06 Task 1->2->3\n\n";

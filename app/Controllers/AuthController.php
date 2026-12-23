@@ -2,7 +2,6 @@
 
 namespace App\Controllers;
 
-use App\Models\PasienModel;
 use App\Models\UserModel;
 use App\Services\AuditTrailService;
 use Config\Services;
@@ -83,19 +82,9 @@ class AuthController extends BaseController
         $session->regenerate(true);
 
         $kodeRole = strtoupper((string) $user['kode_role']);
-        $pasienId = ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null;
-        if ($pasienId === null && $kodeRole === 'PASIEN') {
-            $cleanNama = trim((string) preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $user['nama_lengkap']));
-            $pasienRow = (new PasienModel())
-                ->where('status_pasien', 'AKTIF')
-                ->groupStart()
-                    ->where('no_rm', $user['username'])
-                    ->orWhere('LOWER(nama_lengkap)', strtolower((string) $user['nama_lengkap']))
-                    ->orWhere('LOWER(nama_lengkap)', strtolower($cleanNama))
-                ->groupEnd()
-                ->first();
-            $pasienId = is_array($pasienRow) ? (int) $pasienRow['id'] : null;
-        }
+        $pasienId = $kodeRole === 'PASIEN'
+            ? $userModel->resolvePasienIdForUser($user)
+            : (! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null);
 
         $safeUser = [
             'id'           => (int) $user['id'],

@@ -13,21 +13,22 @@ $routes->get('api/display/status', 'Api\DisplayController::status');
 $routes->get('api/display/stream', 'Api\DisplayController::stream');
 
 // Autentikasi Web UI
-$routes->get('login', 'AuthController::loginForm');
+$routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attemptLogin');
-$routes->post('logout', 'AuthController::logout', ['filter' => 'auth']);
+$routes->match(['get', 'post'], 'logout', 'AuthController::logout');
+$routes->get('api/session/status', 'AuthController::sessionStatus');
 
 // Dashboard (semua peran terautentikasi)
-$routes->get('dashboard', 'DashboardController::index', ['filter' => 'auth']);
+$routes->get('dashboard', 'DashboardController::index', ['filter' => 'web_auth']);
 
 // Portal E-Pasien (PASIEN, ADMIN, ADMISI) -> memanggil API Subsistem A
-$routes->group('', ['filter' => ['auth', 'role:ADMIN,ADMISI,PASIEN']], static function (RouteCollection $routes) {
+$routes->group('', ['filter' => 'web_auth:ADMIN,ADMISI,PASIEN'], static function (RouteCollection $routes) {
     $routes->get('e-pasien', 'PortalController::index');
     $routes->get('e-pasien/status', 'PortalController::status');
+    // Tiket Aktif & Posisi Antrean Real-Time E-Pasien (Web Session / Fetch Polling)
+    $routes->get('api/e-pasien/tiket-aktif', 'Api\EPasienTicketController::activeTicket');
 });
-// Tiket Aktif & Posisi Antrean Real-Time E-Pasien (Web Session / Fetch Polling)
-$routes->get('api/e-pasien/tiket-aktif', 'Api\EPasienTicketController::activeTicket');
-$routes->group('api/portal', ['filter' => ['auth', 'role:ADMIN,ADMISI,PASIEN']], static function (RouteCollection $routes) {
+$routes->group('api/portal', ['filter' => 'web_auth:ADMIN,ADMISI,PASIEN'], static function (RouteCollection $routes) {
     $routes->get('slots', 'Api\PortalApiController::slots');
     $routes->post('booking', 'Api\PortalApiController::booking');
     $routes->get('status', 'Api\PortalApiController::status');
@@ -35,15 +36,15 @@ $routes->group('api/portal', ['filter' => ['auth', 'role:ADMIN,ADMISI,PASIEN']],
 });
 
 // Kios APM 4-Langkah NFR-06 (APM_KIOSK, ADMIN, ADMISI) -> memanggil API Subsistem A
-$routes->get('apm', 'ApmController::index', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK']]);
-$routes->group('api/apm', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK']], static function (RouteCollection $routes) {
+$routes->get('apm', 'ApmController::index', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK']);
+$routes->group('api/apm', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK'], static function (RouteCollection $routes) {
     $routes->post('lookup', 'Api\ApmApiController::lookup');
     $routes->post('checkin', 'Api\ApmApiController::checkin');
 });
 
 // Riwayat & Laporan Terfilter (ADMIN & ADMISI)
-$routes->get('laporan', 'LaporanController::index', ['filter' => ['auth', 'role:ADMIN,ADMISI']]);
-$routes->group('api/laporan', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static function (RouteCollection $routes) {
+$routes->get('laporan', 'LaporanController::index', ['filter' => 'web_auth:ADMIN,ADMISI']);
+$routes->group('api/laporan', ['filter' => 'web_auth:ADMIN,ADMISI'], static function (RouteCollection $routes) {
     $routes->get('kunjungan', 'Api\LaporanApiController::kunjungan');
     $routes->get('task-compliance', 'Api\LaporanApiController::taskCompliance');
     $routes->get('rekap', 'Api\LaporanApiController::rekap');
@@ -51,19 +52,19 @@ $routes->group('api/laporan', ['filter' => ['auth', 'role:ADMIN,ADMISI']], stati
 });
 
 // Cetak Perangkat Eksternal (Thermal 58/80mm & SEP A5/A4)
-$routes->group('cetak', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK,PASIEN']], static function (RouteCollection $routes) {
+$routes->group('cetak', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK,PASIEN'], static function (RouteCollection $routes) {
     $routes->get('thermal/(:segment)', 'PrintController::thermal/$1');
     $routes->get('sep/(:segment)', 'PrintController::sep/$1');
 });
-$routes->get('api/cetak/thermal/(:segment)/escpos', 'PrintController::thermalEscPos/$1', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK']]);
+$routes->get('api/cetak/thermal/(:segment)/escpos', 'PrintController::thermalEscPos/$1', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK']);
 
 // Kios Ambil Tiket Antrean Loket (ADMIN, ADMISI, APM_KIOSK) -> Hook Task ID 1
-$routes->get('antrean-tiket', 'LoketPageController::tiket', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK']]);
-$routes->post('api/loket/tiket', 'Api\AntreanLoketController::ambilTiket', ['filter' => ['auth', 'role:ADMIN,ADMISI,APM_KIOSK']]);
+$routes->get('antrean-tiket', 'LoketPageController::tiket', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK']);
+$routes->post('api/loket/tiket', 'Api\AntreanLoketController::ambilTiket', ['filter' => 'web_auth:ADMIN,ADMISI,APM_KIOSK']);
 
 // Meja Kerja Admisi & Loket Eskalasi BPJS (ADMIN & ADMISI) -> Hook Task ID 2
-$routes->get('admisi', 'LoketPageController::admisi', ['filter' => ['auth', 'role:ADMIN,ADMISI']]);
-$routes->group('api/loket', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static function (RouteCollection $routes) {
+$routes->get('admisi', 'LoketPageController::admisi', ['filter' => 'web_auth:ADMIN,ADMISI']);
+$routes->group('api/loket', ['filter' => 'web_auth:ADMIN,ADMISI'], static function (RouteCollection $routes) {
     $routes->get('antrean', 'Api\AntreanLoketController::index');
     $routes->post('panggil', 'Api\AntreanLoketController::panggil');
     $routes->patch('(:num)/panggil-ulang', 'Api\AntreanLoketController::panggilUlang/$1');
@@ -73,8 +74,8 @@ $routes->group('api/loket', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static 
 });
 
 // Manajemen Pasien (ADMIN & ADMISI)
-$routes->get('pasien', 'PasienPageController::index', ['filter' => ['auth', 'role:ADMIN,ADMISI']]);
-$routes->group('api/pasien', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static function (RouteCollection $routes) {
+$routes->get('pasien', 'PasienPageController::index', ['filter' => 'web_auth:ADMIN,ADMISI']);
+$routes->group('api/pasien', ['filter' => 'web_auth:ADMIN,ADMISI'], static function (RouteCollection $routes) {
     $routes->get('/', 'Api\PasienController::index');
     $routes->get('search', 'Api\PasienController::search');
     $routes->get('next-no-rm', 'Api\PasienController::nextNoRm');
@@ -85,13 +86,13 @@ $routes->group('api/pasien', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static
 });
 
 // Pembacaan Jadwal & Kuota untuk ADMIN & ADMISI
-$routes->group('api/admin', ['filter' => ['auth', 'role:ADMIN,ADMISI']], static function (RouteCollection $routes) {
+$routes->group('api/admin', ['filter' => 'web_auth:ADMIN,ADMISI'], static function (RouteCollection $routes) {
     $routes->get('jadwal-dokter', 'Api\Admin\JadwalDokterController::index');
     $routes->get('kuota-harian', 'Api\Admin\KuotaHarianController::index');
 });
 
 // Panel Web Admin (khusus role ADMIN)
-$routes->group('admin', ['filter' => ['auth', 'role:ADMIN']], static function (RouteCollection $routes) {
+$routes->group('admin', ['filter' => 'web_auth:ADMIN'], static function (RouteCollection $routes) {
     $routes->get('master/poliklinik', 'Admin\MasterPageController::poliklinik');
     $routes->get('master/dokter', 'Admin\MasterPageController::dokter');
     $routes->get('master/penjamin', 'Admin\MasterPageController::penjamin');
@@ -104,7 +105,7 @@ $routes->group('admin', ['filter' => ['auth', 'role:ADMIN']], static function (R
 });
 
 // REST API Admin Web (khusus role ADMIN)
-$routes->group('api/admin', ['filter' => ['auth', 'role:ADMIN']], static function (RouteCollection $routes) {
+$routes->group('api/admin', ['filter' => 'web_auth:ADMIN'], static function (RouteCollection $routes) {
     // Poliklinik
     $routes->get('poliklinik', 'Api\Admin\PoliklinikController::index');
     $routes->get('poliklinik/(:num)', 'Api\Admin\PoliklinikController::show/$1');

@@ -42,6 +42,7 @@ class Filters extends BaseFilters
         // === FILTER WEB UI (DEV 2) ===
         'auth'          => \App\Filters\AuthFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
+        'web_auth'      => \App\Filters\WebAuthFilter::class,
     ];
 
     /**

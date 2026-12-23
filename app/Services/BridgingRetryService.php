@@ -244,7 +244,8 @@ class BridgingRetryService
 
         $rows = $this->db->query(
             "SELECT b.id, b.registrasi_id, r.kode_booking, b.layanan, b.endpoint,
-                    b.http_status, b.durasi_ms, b.pesan_error, b.status_retry, b.created_at
+                    b.http_status, b.durasi_ms, b.pesan_error, b.status_retry, b.created_at,
+                    COALESCE((b.response_masked->'_retry_meta'->>'attempts')::int, CASE WHEN b.status_retry = 'RESOLVED' THEN 1 ELSE 0 END) AS retry_attempts
              {$baseFrom}
              WHERE {$whereSql}
              ORDER BY {$sortCol} {$sortDir}

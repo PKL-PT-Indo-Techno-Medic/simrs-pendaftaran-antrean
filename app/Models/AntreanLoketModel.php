@@ -36,7 +36,7 @@ class AntreanLoketModel extends Model
     public function getPaginatedList(array $params): array
     {
         $builder = $this->db->table('antrean_loket')
-            ->select('antrean_loket.*, antrean_loket.nomor_antrean_loket AS kode_tiket, antrean_loket.status_panggil AS status_antrean, loket_admisi.zona_layanan, loket_admisi.kode_loket, loket_admisi.nama_loket, users.username AS petugas_username, users.nama_lengkap AS petugas_nama')
+            ->select("antrean_loket.*, antrean_loket.nomor_antrean_loket AS kode_tiket, antrean_loket.status_panggil AS status_antrean, TO_CHAR(antrean_loket.waktu_ambil, 'HH24:MI:SS') AS t1_jam, COALESCE(TO_CHAR(antrean_loket.waktu_panggil, 'HH24:MI:SS'), '-') AS t2_jam, loket_admisi.zona_layanan, loket_admisi.kode_loket, loket_admisi.nama_loket, users.username AS petugas_username, users.nama_lengkap AS petugas_nama", false)
             ->join('loket_admisi', 'loket_admisi.id = antrean_loket.loket_id', 'left')
             ->join('users', 'users.id = antrean_loket.user_admisi_id', 'left');
 

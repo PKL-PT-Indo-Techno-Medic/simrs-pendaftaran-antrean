@@ -932,13 +932,23 @@ class RegistrationService
             return [];
         }
 
-        $sql = 'SELECT r.kode_booking
+        // Prioritaskan kunjungan aktif hari ini (DIPANGGIL -> CHECKED_IN -> BOOKED -> PENDING_BRIDGING -> SELESAI)
+        $sql = "SELECT r.kode_booking
                 FROM registrasi_antrean r
                 JOIN pasien ps ON ps.id = r.pasien_id
                 JOIN kuota_harian k ON k.id = r.kuota_harian_id
-                WHERE ' . implode(' AND ', $where) . '
-                ORDER BY r.created_at DESC, r.id DESC
-                LIMIT 5';
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY
+                  CASE r.status_antrean
+                    WHEN 'DIPANGGIL' THEN 0
+                    WHEN 'CHECKED_IN' THEN 1
+                    WHEN 'BOOKED' THEN 2
+                    WHEN 'PENDING_BRIDGING' THEN 3
+                    ELSE 4
+                  END,
+                  k.tgl_periksa ASC,
+                  r.id DESC
+                LIMIT 5";
 
         $codes = $this->db->query($sql, $params)->getResultArray();
         $list  = [];

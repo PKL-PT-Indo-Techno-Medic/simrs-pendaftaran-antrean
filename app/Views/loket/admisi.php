@@ -188,8 +188,9 @@ function setActiveTicket(t) {
     }
 
     document.getElementById('currentTicketCode').textContent = activeTicket.kode_tiket;
+    const t2Display = activeTicket.t2_jam || (activeTicket.waktu_panggil ? String(activeTicket.waktu_panggil).slice(11, 19) : '-');
     document.getElementById('currentTicketMeta').textContent =
-        `Zona ${activeTicket.zona_layanan} · ${activeTicket.jenis_antrean} · Panggil ke-${activeTicket.jumlah_panggil} · Task 2: ${activeTicket.task2_status}`;
+        `Zona ${activeTicket.zona_layanan} · ${activeTicket.jenis_antrean} · Panggil ke-${activeTicket.jumlah_panggil} · Task 2: ${t2Display}`;
     document.getElementById('eskAntreanId').value = activeTicket.id;
     document.getElementById('eskAntreanDisplay').value = `#${activeTicket.id} (${activeTicket.kode_tiket})`;
     btnRecall.disabled = false;
@@ -223,21 +224,21 @@ const table = SimrsAdmin.createServerTable({
                 <td>${esc(row.nama_loket || '-')} ${row.petugas_nama ? `<div style="font-size:12px;color:#64748b;">${esc(row.petugas_nama)}</div>` : ''}</td>
                 <td>${esc(row.jumlah_panggil)}x</td>
                 <td style="font-size:12px;">
-                    <div>T1: <code>${esc(row.task1_status)}</code></div>
-                    <div>T2: <code>${esc(row.task2_status)}</code></div>
+                    <div>T1: <code>${esc(row.t1_jam || (row.waktu_ambil ? String(row.waktu_ambil).slice(11, 19) : '-'))}</code></div>
+                    <div>T2: <code>${esc(row.t2_jam || (row.waktu_panggil ? String(row.waktu_panggil).slice(11, 19) : '-'))}</code></div>
                 </td>
                 <td><span class="badge ${cls}">${esc(row.status_antrean)}</span></td>
                 <td>
                     ${canDirectCall ? `<button class="btn btn-primary btn-sm" onclick="callSpecific(${Number(row.id)})">Panggil</button>` : ''}
-                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActive(${Number(row.id)}, '${esc(row.kode_tiket)}', '${esc(row.zona_layanan)}', '${esc(row.jenis_antrean)}', ${Number(row.jumlah_panggil)}, '${esc(row.task2_status)}')">Fokus</button>` : ''}
+                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActive(${Number(row.id)}, '${esc(row.kode_tiket)}', '${esc(row.zona_layanan)}', '${esc(row.jenis_antrean)}', ${Number(row.jumlah_panggil)}, '${esc(row.t2_jam || '-')}')">Fokus</button>` : ''}
                 </td>
             </tr>
         `;
     }
 });
 
-window.selectActive = (id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, task2_status) => {
-    setActiveTicket({ id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, task2_status });
+window.selectActive = (id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, t2_jam) => {
+    setActiveTicket({ id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, t2_jam });
 };
 
 window.callSpecific = async (ticketId) => {
@@ -328,6 +329,7 @@ document.getElementById('eskPasienSearch').addEventListener('input', (e) => {
 
 document.getElementById('eskalasiForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     try {
         const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/eskalasi-registrasi') ?>', {
             method: 'POST',
@@ -342,7 +344,24 @@ document.getElementById('eskalasiForm').addEventListener('submit', async (e) => 
                 catatan_eskalasi: document.getElementById('eskCatatan').value,
             }
         });
+        const d = res.data || {};
+        const sepInfo = d.no_sep ? ` | SEP: <strong>${esc(d.no_sep)}</strong>` : '';
+        let banner = document.getElementById('admisiResultBanner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'admisiResultBanner';
+            banner.className = 'card';
+            banner.style.cssText = 'margin:12px 0;padding:12px 16px;border-left:4px solid #16a34a;';
+            formEl.insertAdjacentElement('beforebegin', banner);
+        }
+        banner.innerHTML =
+            `<strong>✓ ${esc(res.message)}</strong><br>` +
+            `Kode Booking: <strong>${esc(d.kode_booking || '-')}</strong> | No. Rawat: <strong>${esc(d.no_rawat || '-')}</strong> | No. Antrean: <strong>${esc(d.nomor_antrean_poli || '-')}</strong> | Status: <strong>${esc(d.status_antrean || '-')}</strong>${sepInfo}`;
         SimrsAdmin.toast(res.message);
+        if (d.status_antrean === 'CHECKED_IN') {
+            setActiveTicket(null);
+        }
+        table.reload();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }

@@ -495,3 +495,30 @@ body.role-pasien .content > * {
     width: 100%;
   }
 }
+
+/* Hierarki vertikal rapi antar-kartu di Dashboard & E-Pasien (Zero color override) */
+body.role-pasien main.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+body.role-pasien main.content > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Perbaikan Temuan #5: Pastikan klik/tap tombol di mode Mobile Emulation selalu ter-fire */
+body.role-pasien main.content button,
+body.role-pasien main.content .btn,
+body.role-pasien main.content a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+body.role-pasien:not(.patient-drawer-open) .patient-drawer-backdrop {
+  display: none;
+  pointer-events: none;
+}

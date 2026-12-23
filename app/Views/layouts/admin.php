@@ -13,7 +13,7 @@ $isMasterOpen  = in_array($activeMenuKey, ['poliklinik', 'dokter', 'penjamin', '
     <meta name="csrf-header" content="<?= esc(config('Security')->headerName) ?>">
     <title><?= esc($title ?? 'SIMRS-REG') ?> | SIMRS Titik 1</title>
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/patient-responsive.css?v=2') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/patient-responsive.css?v=3') ?>">
 </head>
 <body class="<?= $roleCode === 'PASIEN' ? 'role-pasien' : '' ?>">
 <div class="app-shell">
@@ -242,8 +242,8 @@ function toggleMasterMenu() {
     if (chev) chev.textContent = isOpen ? '▾' : '▸';
 }
 </script>
-<script src="<?= base_url('assets/js/patient-responsive.js?v=2') ?>"></script>
-<script src="<?= base_url('assets/js/epasien-ticket-live.js?v=1') ?>"></script>
+<script src="<?= base_url('assets/js/patient-responsive.js?v=3') ?>"></script>
+<script src="<?= base_url('assets/js/epasien-ticket-live.js?v=3') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

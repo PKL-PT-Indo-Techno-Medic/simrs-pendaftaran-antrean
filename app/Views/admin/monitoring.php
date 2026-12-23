@@ -71,6 +71,7 @@
             <select id="bridgeStatus" class="select">
                 <option value="">Semua Status Retry</option>
                 <option value="PENDING">PENDING</option>
+                <option value="RESOLVED">RESOLVED</option>
                 <option value="FAILED">FAILED</option>
                 <option value="EXHAUSTED">EXHAUSTED</option>
                 <option value="SUCCESS">SUCCESS</option>
@@ -185,9 +186,10 @@ const bridgeTable = SimrsAdmin.createServerTable({
     defaultDir: 'desc',
     colCount: 6,
     renderRow: (row) => {
-        const cls = row.status_retry === 'SUCCESS' ? 'badge-success'
+        const cls = ['SUCCESS', 'RESOLVED'].includes(row.status_retry) ? 'badge-success'
             : (row.status_retry === 'PENDING' ? 'badge-warning' : 'badge-danger');
         const canRetry = ['PENDING', 'FAILED', 'EXHAUSTED'].includes(row.status_retry);
+        const attempts = Number(row.retry_attempts ?? row.retry_count ?? 0);
         return `
             <tr>
                 <td style="font-size:12px;">${esc(row.created_at)}</td>
@@ -198,7 +200,7 @@ const bridgeTable = SimrsAdmin.createServerTable({
                 <td><code>${esc(row.kode_booking || '-')}</code></td>
                 <td>
                     <span class="badge ${cls}">${esc(row.status_retry)}</span>
-                    <div style="font-size:11px;color:#64748b;">Percobaan: ${esc(row.retry_count || 0)}x</div>
+                    <div style="font-size:11px;color:#64748b;">Percobaan: ${attempts}x</div>
                 </td>
                 <td style="font-size:12px;max-width:260px;">${esc(row.error_message || '-')}</td>
                 <td>

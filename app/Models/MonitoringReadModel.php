@@ -87,10 +87,10 @@ class MonitoringReadModel
         $hasReg  = $this->db->tableExists('registrasi_antrean');
         $builder = $this->db->table('bridging_logs');
         if ($hasReg) {
-            $builder->select('bridging_logs.*, registrasi_antrean.kode_booking')
+            $builder->select("bridging_logs.*, registrasi_antrean.kode_booking, COALESCE((bridging_logs.response_masked->'_retry_meta'->>'attempts')::int, CASE WHEN bridging_logs.status_retry = 'RESOLVED' THEN 1 ELSE 0 END) AS retry_attempts", false)
                 ->join('registrasi_antrean', 'registrasi_antrean.id = bridging_logs.registrasi_id', 'left');
         } else {
-            $builder->select('bridging_logs.*');
+            $builder->select("bridging_logs.*, COALESCE((bridging_logs.response_masked->'_retry_meta'->>'attempts')::int, CASE WHEN bridging_logs.status_retry = 'RESOLVED' THEN 1 ELSE 0 END) AS retry_attempts", false);
         }
 
         $searchCols = ['bridging_logs.layanan', 'bridging_logs.endpoint', 'bridging_logs.pesan_error'];
@@ -121,9 +121,10 @@ class MonitoringReadModel
         );
 
         foreach ($res['data'] as &$row) {
-            $row['service_name']  = $row['layanan'];
-            $row['error_message'] = $row['pesan_error'] ?? null;
-            $row['retry_count']   = $row['retry_count'] ?? 0;
+            $row['service_name']   = $row['layanan'];
+            $row['error_message']  = $row['pesan_error'] ?? null;
+            $row['retry_attempts'] = (int) ($row['retry_attempts'] ?? 0);
+            $row['retry_count']    = $row['retry_attempts'];
         }
         unset($row);
 

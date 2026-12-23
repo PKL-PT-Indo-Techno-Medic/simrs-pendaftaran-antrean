@@ -75,28 +75,118 @@ class CoreBridgeClient
      */
     public function forwardLoketEscalationRegistration(array $payload): array
     {
-        $regServiceClass = 'App\\Services\\RegistrationService';
-        if (class_exists($regServiceClass)) {
-            $service = new $regServiceClass();
-            if (method_exists($service, 'createBooking')) {
-                $res = $service->createBooking($payload);
+        $service    = new RegistrationService();
+        $actorUser  = $this->resolveActorUser('ADMISI', (int) ($payload['petugas_id'] ?? 0));
+        $ipAddress  = $this->getRequestIp();
 
-                return [
-                    'ok'          => true,
-                    'http_status' => 201,
-                    'message'     => 'Registrasi loket berhasil diproses oleh Subsistem A.',
-                    'data'        => is_array($res) ? $res : [],
-                ];
+        $bookingInput = [
+            'pasien_id'        => (int) ($payload['pasien_id'] ?? 0),
+            'jadwal_dokter_id' => (int) ($payload['jadwal_dokter_id'] ?? 0),
+            'penjamin_id'      => (int) ($payload['penjamin_id'] ?? 0),
+            'tgl_periksa'      => (string) ($payload['tgl_periksa'] ?? ''),
+            'kanal_daftar'     => (string) ($payload['kanal_daftar'] ?? $payload['kanal'] ?? 'LOKET'),
+            'jenis_kunjungan'  => (int) ($payload['jenis_kunjungan'] ?? 1),
+            'antrean_loket_id' => isset($payload['antrean_loket_id']) ? (int) $payload['antrean_loket_id'] : null,
+        ];
+
+        $res = $service->createBooking($bookingInput, $actorUser, $ipAddress);
+        if (! ($res['success'] ?? false)) {
+            return [
+                'ok'          => false,
+                'http_status' => (int) ($res['http_status'] ?? 422),
+                'message'     => (string) ($res['message'] ?? 'Gagal memproses registrasi loket.'),
+                'data'        => is_array($res['data'] ?? null) ? $res['data'] : [],
+            ];
+        }
+
+        $data        = $res['data'] ?? [];
+        $kodeBooking = (string) ($data['kode_booking'] ?? '');
+        $db          = Database::connect();
+        $penjamin    = $db->table('penjamin')->where('id', $bookingInput['penjamin_id'])->get()->getRowArray();
+        $wajibVclaim = $this->toPgBool($penjamin['wajib_bridging_vclaim'] ?? false);
+        $tz          = new DateTimeZone('Asia/Jakarta');
+        $today       = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
+        $isHariH     = ($bookingInput['tgl_periksa'] === $today);
+
+        $sepData    = null;
+        $httpStatus = (int) ($res['http_status'] ?? 201);
+        $message    = (string) ($res['message'] ?? 'Registrasi loket berhasil diproses.');
+
+        if ($wajibVclaim && $isHariH) {
+            $noRujukan = trim((string) ($payload['no_rujukan'] ?? ''));
+            if ($noRujukan === '') {
+                $lastRuj   = $db->table('rujukan_bpjs')->where('pasien_id', $bookingInput['pasien_id'])->orderBy('id', 'DESC')->get()->getRowArray();
+                $noRujukan = (string) ($lastRuj['no_rujukan'] ?? '01230001' . date('my') . 'L' . str_pad((string) ($data['id'] ?? 0), 6, '0', STR_PAD_LEFT));
+            }
+            $rawBio = strtoupper(trim((string) ($payload['status_biometrik'] ?? 'VALID')));
+            $bio    = in_array($rawBio, ['VALID', 'DIKECUALIKAN', 'PENDING'], true) ? $rawBio : 'DIKECUALIKAN';
+            $sepRes = (new VClaimService())->terbitkanSep(
+                $kodeBooking,
+                $noRujukan,
+                $bio,
+                $actorUser,
+                $ipAddress,
+                false
+            );
+            $sepStatus = (int) ($sepRes['http_status'] ?? 500);
+            if ($sepRes['success'] ?? false) {
+                $sepData                = $sepRes['data'] ?? null;
+                $data['status_antrean'] = 'CHECKED_IN';
+                $data['sep']            = $sepData;
+                $data['no_sep']         = $sepData['no_sep'] ?? null;
+                $message                = 'Pendaftaran loket & SEP (' . ($data['no_sep'] ?? '-') . ') berhasil diterbitkan. Pasien siap menuju poliklinik.';
+            } elseif ($sepStatus === 202) {
+                $httpStatus             = 202;
+                $data['status_antrean'] = 'PENDING_BRIDGING';
+                $message                = (string) ($sepRes['message'] ?? 'Terdaftar lokal (PENDING_BRIDGING). SEP akan diproses otomatis saat server BPJS pulih.');
+            } else {
+                $message = 'Pendaftaran lokal tercatat (BOOKED), namun SEP gagal diterbitkan: ' . ($sepRes['message'] ?? 'Periksa kepesertaan BPJS.');
+            }
+        } elseif (! $wajibVclaim && $isHariH) {
+            $ciRes = $service->checkIn($kodeBooking, $actorUser, $ipAddress, false);
+            if ($ciRes['success'] ?? false) {
+                $data['status_antrean'] = $ciRes['data']['status_antrean'] ?? 'CHECKED_IN';
+                $message                = 'Pendaftaran loket & check-in pasien Umum berhasil (CHECKED_IN).';
             }
         }
 
+        // Kirim Task ID 1 -> 2 -> 3 secara berurutan jika antrean_loket tertaut & kunjungan sudah CHECKED_IN
+        $antrolTasks = [];
+        if (! empty($bookingInput['antrean_loket_id']) && ($data['status_antrean'] ?? '') === 'CHECKED_IN') {
+            $tiket = $db->table('antrean_loket')->where('id', $bookingInput['antrean_loket_id'])->get()->getRowArray();
+            $nowMs = (int) round(microtime(true) * 1000);
+            $t1Ms  = ($tiket && ! empty($tiket['waktu_ambil']))
+                ? (new DateTimeImmutable((string) $tiket['waktu_ambil'], $tz))->getTimestamp() * 1000
+                : ($nowMs - 120000);
+            $rawPanggil = ($tiket && ! empty($tiket['waktu_panggil']))
+                ? (new DateTimeImmutable((string) $tiket['waktu_panggil'], $tz))->getTimestamp() * 1000
+                : ($nowMs - 60000);
+            $t2Ms = max($rawPanggil, $t1Ms + 1000);
+            $t3Ms = max($nowMs, $t2Ms + 1000);
+
+            $antrol = new AntrolTaskService();
+            foreach ([1 => $t1Ms, 2 => $t2Ms, 3 => $t3Ms] as $taskId => $ms) {
+                $tr = $antrol->pushTask($kodeBooking, $taskId, $ms, false);
+                $antrolTasks['task_' . $taskId] = $tr['data']['status_kirim'] ?? (($tr['success'] ?? false) ? 'SUCCESS' : 'FAILED');
+            }
+            $data['antrol_tasks'] = $antrolTasks;
+
+            // Tandai tiket loket SELESAI
+            $db->query(
+                "UPDATE antrean_loket
+                 SET status_panggil = 'SELESAI',
+                     waktu_selesai = COALESCE(waktu_selesai, ?),
+                     user_admisi_id = COALESCE(user_admisi_id, ?)
+                 WHERE id = ?",
+                [(new DateTimeImmutable('now', $tz))->format('Y-m-d H:i:s'), (int) $actorUser['id'], (int) $bookingInput['antrean_loket_id']]
+            );
+        }
+
         return [
-            'ok'          => false,
-            'http_status' => 501,
-            'message'     => 'Engine Registrasi & VClaim SEP (Subsistem A / Dev 1) belum aktif pada siklus ini. Tiket antrean #' . ($payload['antrean_loket_id'] ?? '-') . ' tetap tertaut dan siap diteruskan.',
-            'data'        => [
-                'pending_payload' => $payload,
-            ],
+            'ok'          => true,
+            'http_status' => $httpStatus,
+            'message'     => $message,
+            'data'        => $data,
         ];
     }
 
@@ -109,26 +199,40 @@ class CoreBridgeClient
      */
     public function forwardPortalBooking(array $payload): array
     {
-        $regServiceClass = 'App\\Services\\RegistrationService';
-        if (class_exists($regServiceClass)) {
-            $service = new $regServiceClass();
-            if (method_exists($service, 'createBooking')) {
-                $res = $service->createBooking($payload);
+        $service   = new RegistrationService();
+        $actorUser = $this->resolveActorUser('PASIEN');
+        $ipAddress = $this->getRequestIp();
 
-                return [
-                    'ok'          => true,
-                    'http_status' => (int) ($res['http_status'] ?? 201),
-                    'message'     => (string) ($res['message'] ?? 'Reservasi berhasil dibuat.'),
-                    'data'        => is_array($res) ? $res : [],
-                ];
-            }
+        $bookingInput = [
+            'pasien_id'        => (int) ($payload['pasien_id'] ?? 0),
+            'jadwal_dokter_id' => (int) ($payload['jadwal_dokter_id'] ?? 0),
+            'penjamin_id'      => (int) ($payload['penjamin_id'] ?? 0),
+            'tgl_periksa'      => (string) ($payload['tgl_periksa'] ?? ''),
+            'kanal_daftar'     => (string) ($payload['kanal_daftar'] ?? $payload['kanal'] ?? 'EPASIEN'),
+            'jenis_kunjungan'  => (int) ($payload['jenis_kunjungan'] ?? 1),
+        ];
+
+        $res = $service->createBooking($bookingInput, $actorUser, $ipAddress);
+        if (! ($res['success'] ?? false)) {
+            return [
+                'ok'          => false,
+                'http_status' => (int) ($res['http_status'] ?? 422),
+                'message'     => (string) ($res['message'] ?? 'Gagal membuat reservasi.'),
+                'data'        => is_array($res['data'] ?? null) ? $res['data'] : [],
+            ];
         }
 
+        $data = is_array($res['data'] ?? null) ? $res['data'] : [];
+        $data['nomor_antrean'] = $data['nomor_antrean_poli'] ?? null;
+        $data['estimasi_jam']  = isset($data['estimasi_dilayani'])
+            ? substr((string) $data['estimasi_dilayani'], 11, 5)
+            : ($payload['estimasi_jam'] ?? null);
+
         return [
-            'ok'          => false,
-            'http_status' => 501,
-            'message'     => 'Service Reservasi RegistrationService::createBooking() milik Subsistem A (Dev 1) belum tersedia pada branch ini.',
-            'data'        => ['pending_payload' => $payload],
+            'ok'          => true,
+            'http_status' => (int) ($res['http_status'] ?? 201),
+            'message'     => (string) ($res['message'] ?? 'Reservasi berhasil dibuat.'),
+            'data'        => $data,
         ];
     }
 
@@ -139,36 +243,22 @@ class CoreBridgeClient
      */
     public function lookupBookingStatus(string $kodeBooking, ?int $ownerPasienId = null): array
     {
-        $regServiceClass = 'App\\Services\\RegistrationService';
-        if (class_exists($regServiceClass)) {
-            $service = new $regServiceClass();
-            if (method_exists($service, 'getBookingByCode')) {
-                $res = $service->getBookingByCode($kodeBooking, $ownerPasienId);
-                if (! $res) {
-                    return [
-                        'ok'          => false,
-                        'http_status' => 404,
-                        'message'     => 'Kode booking tidak ditemukan atau bukan milik akun Anda.',
-                    ];
-                }
-
-                return [
-                    'ok'          => true,
-                    'http_status' => 200,
-                    'message'     => 'Data reservasi ditemukan.',
-                    'data'        => $res,
-                ];
-            }
+        $row = (new RegistrationService())->findByKodeBooking($kodeBooking);
+        if (! $row || ($ownerPasienId !== null && (int) ($row['pasien_id'] ?? 0) !== $ownerPasienId)) {
+            return [
+                'ok'          => false,
+                'http_status' => 404,
+                'message'     => 'Kode booking tidak ditemukan atau bukan milik akun Anda.',
+            ];
         }
 
+        $row['nomor_antrean'] = $row['nomor_antrean_poli'] ?? null;
+
         return [
-            'ok'          => false,
-            'http_status' => 501,
-            'message'     => 'Service Cek Status Reservasi milik Subsistem A (Dev 1) belum tersedia pada branch ini.',
-            'data'        => [
-                'kode_booking'    => $kodeBooking,
-                'owner_pasien_id' => $ownerPasienId,
-            ],
+            'ok'          => true,
+            'http_status' => 200,
+            'message'     => 'Data reservasi ditemukan.',
+            'data'        => $row,
         ];
     }
 
@@ -179,30 +269,42 @@ class CoreBridgeClient
      */
     public function forwardCancelBooking(string $kodeBooking, string $alasanBatal, ?int $ownerPasienId = null): array
     {
-        $regServiceClass = 'App\\Services\\RegistrationService';
-        if (class_exists($regServiceClass)) {
-            $service = new $regServiceClass();
-            if (method_exists($service, 'cancelBooking')) {
-                $res = $service->cancelBooking($kodeBooking, $alasanBatal, $ownerPasienId);
+        $actorUser      = $this->resolveActorUser('PASIEN');
+        $ipAddress      = $this->getRequestIp();
+        $verifikasiNoRm = null;
 
+        if ($ownerPasienId !== null) {
+            $reg = (new RegistrationService())->findByKodeBooking($kodeBooking);
+            if (! $reg) {
                 return [
-                    'ok'          => true,
-                    'http_status' => 200,
-                    'message'     => (string) ($res['message'] ?? 'Reservasi berhasil dibatalkan dan kuota telah dikembalikan.'),
-                    'data'        => is_array($res) ? $res : [],
+                    'ok'          => false,
+                    'http_status' => 404,
+                    'message'     => 'Kode booking tidak ditemukan.',
                 ];
             }
+            if ((int) ($reg['pasien_id'] ?? 0) !== $ownerPasienId) {
+                return [
+                    'ok'          => false,
+                    'http_status' => 403,
+                    'message'     => 'Verifikasi kepemilikan gagal. Reservasi ini bukan milik akun Anda.',
+                ];
+            }
+            $verifikasiNoRm = (string) ($reg['no_rm'] ?? '');
         }
 
+        $res = (new RegistrationService())->cancelBooking(
+            $kodeBooking,
+            $alasanBatal,
+            $actorUser,
+            $ipAddress,
+            $verifikasiNoRm
+        );
+
         return [
-            'ok'          => false,
-            'http_status' => 501,
-            'message'     => 'Service Pembatalan Atomik cancelBooking() milik Subsistem A (Dev 1) belum tersedia pada branch ini.',
-            'data'        => [
-                'kode_booking'    => $kodeBooking,
-                'alasan_batal'    => $alasanBatal,
-                'owner_pasien_id' => $ownerPasienId,
-            ],
+            'ok'          => (bool) ($res['success'] ?? false),
+            'http_status' => (int) ($res['http_status'] ?? 422),
+            'message'     => (string) ($res['message'] ?? 'Gagal membatalkan reservasi.'),
+            'data'        => is_array($res['data'] ?? null) ? $res['data'] : [],
         ];
     }
 
@@ -273,11 +375,11 @@ class CoreBridgeClient
             return [
                 'ok'          => false,
                 'http_status' => 404,
-                'message'     => 'Data reservasi aktif tidak ditemukan. Jika belum mendaftar daring, silakan ambil tiket di Loket Admisi.',
+                'message'     => 'Data reservasi aktif tidak ditemukan untuk nomor/kode tersebut.',
             ];
         }
 
-        $wajibVclaim = filter_var($row['wajib_bridging_vclaim'], FILTER_VALIDATE_BOOLEAN);
+        $wajibVclaim = $this->toPgBool($row['wajib_bridging_vclaim'] ?? false);
         $isHariH     = ($row['tgl_periksa'] === $today);
 
         $row['wajib_bridging_vclaim'] = $wajibVclaim;
@@ -347,7 +449,7 @@ class CoreBridgeClient
 
         $actorUser   = $this->resolveApmActorUser();
         $ipAddress   = service('request')->getIPAddress();
-        $wajibVclaim = filter_var($reg['wajib_bridging_vclaim'], FILTER_VALIDATE_BOOLEAN);
+        $wajibVclaim = $this->toPgBool($reg['wajib_bridging_vclaim'] ?? false);
         $sepData     = null;
         $httpStatus  = 200;
         $message     = '';
@@ -482,32 +584,72 @@ class CoreBridgeClient
     }
 
     /**
+     * Normalisasi boolean PostgreSQL ('t'/'f'/true/false/1/0) menjadi PHP bool.
+     */
+    private function toPgBool(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        $str = strtolower(trim((string) $value));
+
+        return in_array($str, ['t', 'true', '1', 'yes', 'on'], true);
+    }
+
+    /**
      * Memicu Retry Manual untuk entri BRIDGING_LOGS via Worker / Service Dev 1.
      *
      * @return array{ok: bool, http_status: int, message: string, data?: array<string, mixed>}
      */
     public function triggerBridgingRetry(int $bridgingLogId): array
     {
-        $retryClass = 'App\\Services\\BridgingRetryService';
-        if (class_exists($retryClass)) {
-            $service = new $retryClass();
-            if (method_exists($service, 'retryById')) {
-                $res = $service->retryById($bridgingLogId);
+        $actorUser = $this->resolveActorUser('ADMIN');
+        $ipAddress = $this->getRequestIp();
+        $res       = (new BridgingRetryService())->manualRetryById($bridgingLogId, $actorUser, $ipAddress);
 
-                return [
-                    'ok'          => (bool) ($res['ok'] ?? true),
-                    'http_status' => (int) ($res['http_status'] ?? 200),
-                    'message'     => (string) ($res['message'] ?? 'Permintaan kirim ulang bridging telah diproses.'),
-                    'data'        => is_array($res) ? $res : [],
-                ];
+        return [
+            'ok'          => (bool) ($res['success'] ?? false),
+            'http_status' => (int) ($res['http_status'] ?? 422),
+            'message'     => (string) ($res['message'] ?? 'Permintaan kirim ulang bridging telah diproses.'),
+            'data'        => is_array($res['data'] ?? null) ? $res['data'] : [],
+        ];
+    }
+
+    /**
+     * Ambil user aktif dari session web, ID petugas eksplisit, atau fallback akun sesuai role.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveActorUser(string $fallbackRole, int $preferredUserId = 0): array
+    {
+        if (! is_cli()) {
+            $sessionUser = session()->get('user');
+            if (is_array($sessionUser) && ! empty($sessionUser['id'])) {
+                return $sessionUser;
             }
         }
 
-        return [
-            'ok'          => false,
-            'http_status' => 501,
-            'message'     => "Worker BridgingRetryService (Dev 1 / php spark bridging:retry) belum digabung. Log #{$bridgingLogId} siap dipicu ulang.",
-            'data'        => ['bridging_log_id' => $bridgingLogId],
-        ];
+        $db = Database::connect();
+        if ($preferredUserId > 0) {
+            $user = $db->query(
+                'SELECT u.*, r.kode_role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? LIMIT 1',
+                [$preferredUserId]
+            )->getRowArray();
+            if ($user) {
+                return $user;
+            }
+        }
+
+        $fallback = $db->query(
+            'SELECT u.*, r.kode_role FROM users u JOIN roles r ON r.id = u.role_id WHERE r.kode_role = ? ORDER BY u.id ASC LIMIT 1',
+            [strtoupper($fallbackRole)]
+        )->getRowArray();
+
+        return $fallback ?: ['id' => 1, 'username' => strtolower($fallbackRole), 'kode_role' => strtoupper($fallbackRole)];
+    }
+
+    private function getRequestIp(): string
+    {
+        return is_cli() ? '127.0.0.1' : service('request')->getIPAddress();
     }
 }

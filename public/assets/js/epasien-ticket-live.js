@@ -1,12 +1,11 @@
 (function () {
-  if (!window.location.pathname.toLowerCase().includes('e-pasien')) {
-    return;
-  }
+  const path = window.location.pathname.toLowerCase();
+  const isTargetPage = path.includes('dashboard') || path.includes('e-pasien');
+  if (!isTargetPage) return;
 
   const STORAGE_KEY = 'simrs_epasien_active_kode';
-  const POLL_MS     = 10000; // Update real-time tiap 10 detik
+  const POLL_MS     = 10000;
   let currentKode   = localStorage.getItem(STORAGE_KEY) || '';
-  let cachedList    = [];
   let pollTimer     = null;
   let requestSeq    = 0;
 
@@ -17,11 +16,43 @@
   }
 
   function formatJam(timeStr) {
-    if (!timeStr) return '-';
-    return String(timeStr).slice(0, 5);
+    return timeStr ? String(timeStr).slice(0, 5) : '-';
   }
 
-  // 1. Pastikan wadah kartu tiket berada di paling atas konten utama /e-pasien
+  // Deteksi ketat khusus peran PASIEN (tidak boleh aktif di akun ADMIN/ADMISI/APM)
+  function isPatientAccount() {
+    if (document.body.classList.contains('role-pasien')) return true;
+
+    const sidebarText = (document.querySelector('aside.sidebar')?.textContent || '').toUpperCase();
+    const topbarText  = (document.querySelector('header.topbar')?.textContent || '').toUpperCase();
+
+    const isStaff =
+      sidebarText.includes('SISTEM & AKSES') ||
+      sidebarText.includes('ANTREAN & LOKET') ||
+      /\b(ADMIN|ADMISI|APM_KIOSK)\b/.test(topbarText);
+
+    if (isStaff) return false;
+
+    return topbarText.includes('PASIEN') || sidebarText.includes('PORTAL E-PASIEN');
+  }
+
+  // Temukan posisi tepat di bawah Card CTA "Selamat Datang ..." pada /dashboard
+  function findAnchorCard(container) {
+    const candidates = container.querySelectorAll('.card, section, .welcome-card, .hero-card, [class*="welcome"], [class*="hero"]');
+    for (const el of candidates) {
+      if (el.id === 'epasienLiveTicketCard' || el.closest('#epasienLiveTicketCard')) continue;
+      if (/selamat\s+datang/i.test(el.textContent || '')) {
+        return el.closest('main.content > *') || el;
+      }
+    }
+
+    const first = container.firstElementChild;
+    if (first && (first.matches('.page-header, .breadcrumb, header') || first.querySelector('h1'))) {
+      return first;
+    }
+    return null;
+  }
+
   function ensureMountNode() {
     let box = document.getElementById('epasienLiveTicketCard');
     if (box) return box;
@@ -37,10 +68,9 @@
     box.className = 'ep-live-ticket-wrap';
     box.style.display = 'none';
 
-    // Sisipkan tepat setelah header judul halaman jika ada, atau di paling atas konten
-    const firstChild = container.firstElementChild;
-    if (firstChild && (firstChild.matches('.page-header, .breadcrumb, header') || firstChild.querySelector('h1'))) {
-      firstChild.insertAdjacentElement('afterend', box);
+    const anchor = findAnchorCard(container);
+    if (anchor) {
+      anchor.insertAdjacentElement('afterend', box);
     } else {
       container.insertBefore(box, container.firstChild);
     }
@@ -48,7 +78,6 @@
     return box;
   }
 
-  // 2. Render Kartu Tiket & Urutan Antrean Real-Time (Zero override palet warna tema)
   function renderTicket(ticket, list = []) {
     const box = ensureMountNode();
     if (!ticket || !ticket.kode_booking) {
@@ -68,24 +97,29 @@
     const status   = String(ticket.status_antrean || 'BOOKED').toUpperCase();
 
     let infoGiliran = `${sisa} antrean lagi sebelum giliran Anda`;
-    if (status === 'DIPANGGIL') {
-      infoGiliran = 'Giliran Anda SEKARANG — silakan masuk ke ruang poli';
+    let langkahBerikut = 'Tunjukkan/salin Kode Booking ini di mesin Kios APM saat hari-H untuk Check-in & cetak SEP.';
+
+    if (status === 'CHECKED_IN') {
+      langkahBerikut = 'Anda sudah Check-in. Silakan menunggu panggilan di ruang tunggu poliklinik.';
+    } else if (status === 'PENDING_BRIDGING') {
+      langkahBerikut = 'Pendaftaran lokal aman. Penerbitan SEP BPJS sedang diproses otomatis oleh sistem.';
+    } else if (status === 'DIPANGGIL') {
+      infoGiliran    = 'Giliran Anda SEKARANG — silakan masuk ke ruang poli';
+      langkahBerikut = 'Harap segera menuju ruang pemeriksaan poliklinik.';
     } else if (status === 'SELESAI') {
-      infoGiliran = 'Pemeriksaan telah selesai';
-    } else if (status === 'BATAL') {
-      infoGiliran = 'Pendaftaran telah dibatalkan';
+      infoGiliran    = 'Pemeriksaan telah selesai';
+      langkahBerikut = 'Kunjungan ini telah selesai. Anda dapat mendaftar kembali untuk jadwal berikutnya.';
     } else if (sisa === 0) {
-      infoGiliran = 'Anda berada di urutan terdepan (siap dipanggil)';
+      infoGiliran    = 'Anda di urutan terdepan (siap dipanggil)';
     }
 
-    // Jika pasien punya >1 booking aktif, tampilkan pemilih ringkas
     const switcherHtml = list.length > 1
       ? `<div class="ep-ticket-switcher">
-           <span>Tiket Aktif Lain:</span>
+           <span>Booking Aktif Anda (${list.length}):</span>
            ${list.map(item => `
              <button type="button" class="ep-chip-btn ${item.kode_booking === ticket.kode_booking ? 'is-active' : ''}"
                data-switch-kode="${esc(item.kode_booking)}">
-               ${esc(item.nomor_antrean_poli)} (${esc(item.tgl_periksa)})
+               ${esc(item.nomor_antrean_poli)} · ${esc(item.tgl_periksa)} (${esc(item.status_antrean)})
              </button>
            `).join('')}
          </div>`
@@ -95,36 +129,32 @@
     box.innerHTML = `
       <div class="card ep-ticket-card">
         <div class="ep-ticket-head">
-          <div>
-            <div class="ep-ticket-eyebrow">TIKET PENDAFTARAN &amp; ANTREAN REAL-TIME</div>
+          <div class="ep-ticket-title-group">
+            <div class="ep-ticket-eyebrow">BOOKING AKTIF &amp; ANTREAN REAL-TIME PASIEN MANDIRI</div>
             <div class="ep-ticket-kode-row">
               <strong class="ep-ticket-kode" id="epKodeText">${esc(ticket.kode_booking)}</strong>
-              <button type="button" class="btn btn-primary ep-copy-btn" id="epCopyKodeBtn">
-                Salin Kode
-              </button>
+              <button type="button" class="btn btn-primary ep-copy-btn" id="epCopyKodeBtn">Salin Kode</button>
             </div>
           </div>
           <div class="ep-ticket-status-col">
             <span class="badge ep-status-pill">${esc(status)}</span>
-            <small class="ep-live-dot">Live • ${esc(updated)} WIB</small>
+            <small class="ep-live-dot">Live · ${esc(updated)} WIB</small>
           </div>
         </div>
 
-        <!-- Ringkasan Nomor & Posisi Antrean Real-Time -->
         <div class="ep-realtime-grid">
           <div class="ep-rt-box">
             <span class="ep-rt-label">Nomor Antrean Anda</span>
             <strong class="ep-rt-big">${esc(ticket.nomor_antrean_poli)}</strong>
-            <small>Urutan ke-${urutan} dari ${total} pasien</small>
+            <small>Urutan ke-${urutan} dari ${total} antrean aktif</small>
           </div>
           <div class="ep-rt-box">
-            <span class="ep-rt-label">Sedang Dilayani</span>
+            <span class="ep-rt-label">Sedang Dilayani Poli</span>
             <strong class="ep-rt-big">${esc(dilayani)}</strong>
             <small>${esc(infoGiliran)}</small>
           </div>
         </div>
 
-        <!-- Rincian Lengkap Pendaftaran -->
         <div class="ep-detail-grid">
           <div class="ep-detail-item">
             <span>Pasien / No. RM</span>
@@ -140,7 +170,7 @@
           </div>
           <div class="ep-detail-item">
             <span>Dokter &amp; Sesi</span>
-            <strong>${esc(ticket.nama_dokter)} • Sesi ${esc(ticket.sesi)}</strong>
+            <strong>${esc(ticket.nama_dokter)} · Sesi ${esc(ticket.sesi)}</strong>
           </div>
           <div class="ep-detail-item">
             <span>Tanggal &amp; Jam Praktik</span>
@@ -152,7 +182,7 @@
           </div>
           <div class="ep-detail-item">
             <span>Penjamin &amp; Kanal</span>
-            <strong>${esc(ticket.nama_penjamin)} • ${esc(ticket.kanal_daftar)}</strong>
+            <strong>${esc(ticket.nama_penjamin)} · ${esc(ticket.kanal_daftar)}</strong>
           </div>
           <div class="ep-detail-item">
             <span>Waktu Pendaftaran</span>
@@ -168,15 +198,14 @@
         ${switcherHtml}
 
         <div class="ep-ticket-actions">
-          <button type="button" class="btn btn-outline ep-refresh-btn" id="epManualRefreshBtn">
-            Perbarui Urutan Sekarang
-          </button>
-          <span class="ep-ticket-hint">Simpan kode booking di atas untuk Check-in mandiri di Kios APM saat hari-H.</span>
+          <div class="ep-ticket-btn-group">
+            <button type="button" class="btn btn-outline ep-refresh-btn" id="epManualRefreshBtn">Perbarui Antrean</button>
+          </div>
+          <span class="ep-ticket-hint">${esc(langkahBerikut)}</span>
         </div>
       </div>
     `;
 
-    // Handler Salin Kode Booking (kompatibel Android/iOS + fallback HTTP localhost)
     const copyBtn = document.getElementById('epCopyKodeBtn');
     if (copyBtn) {
       copyBtn.addEventListener('click', async () => {
@@ -207,7 +236,7 @@
         refreshBtn.textContent = 'Memperbarui...';
         fetchLiveTicket(currentKode, false).finally(() => {
           refreshBtn.disabled = false;
-          refreshBtn.textContent = 'Perbarui Urutan Sekarang';
+          refreshBtn.textContent = 'Perbarui Antrean';
         });
       });
     }
@@ -225,42 +254,49 @@
     });
   }
 
-  // 3. Ambil status real-time dari server
   async function fetchLiveTicket(kode = '', scrollIntoView = false) {
     const seq = ++requestSeq;
-    const qs = kode
-      ? `?kode_booking=${encodeURIComponent(kode)}`
-      : '';
-
     try {
-      const res = await fetch(`/api/e-pasien/tiket-aktif${qs}`, {
+      const listRes = await fetch('/api/e-pasien/tiket-aktif', {
         headers: { 'Accept': 'application/json' },
         credentials: 'same-origin',
       });
+      if (seq !== requestSeq || !listRes.ok) return;
+
+      const listJson = await listRes.json();
       if (seq !== requestSeq) return;
-      if (!res.ok) {
-        if (res.status === 404 && kode) {
-          localStorage.removeItem(STORAGE_KEY);
-          currentKode = '';
+      const allList  = Array.isArray(listJson.list) ? listJson.list : (listJson.data ? [listJson.data] : []);
+
+      let selected = null;
+      if (kode) {
+        selected = allList.find(item => item.kode_booking === kode) || null;
+        if (!selected) {
+          const singleRes = await fetch(`/api/e-pasien/tiket-aktif?kode_booking=${encodeURIComponent(kode)}`, {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin',
+          });
+          if (seq !== requestSeq) return;
+          if (singleRes.ok) {
+            selected = (await singleRes.json()).data || null;
+          } else {
+            localStorage.removeItem(STORAGE_KEY);
+            currentKode = '';
+          }
         }
-        return;
       }
 
-      const json = await res.json();
-      if (seq !== requestSeq) return;
-      if (json && json.data) {
-        if (Array.isArray(json.list) && json.list.length > 0) {
-          cachedList = json.list;
-        }
-        renderTicket(json.data, cachedList);
+      if (!selected && allList.length > 0) {
+        selected = allList[0];
+      }
+
+      if (selected) {
+        renderTicket(selected, allList);
         if (scrollIntoView) {
           document.getElementById('epasienLiveTicketCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         startPolling();
       }
-    } catch {
-      // Abaikan sementara jika koneksi HP sedang berpindah jaringan
-    }
+    } catch {}
   }
 
   function startPolling() {
@@ -272,21 +308,17 @@
     }, POLL_MS);
   }
 
-  // 4. Intercept Fetch pendaftaran agar begitu HTTP 201 terbit, kode booking LANGSUNG terkunci & tampil
+  // Tangkap otomatis setiap booking baru dari /e-pasien (/api/portal/booking atau /api/v1/registrations)
   const originalFetch = window.fetch.bind(window);
   window.fetch = async function (...args) {
     const response = await originalFetch(...args);
     try {
-      const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+      const url    = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
       const method = String(args[1]?.method || args[0]?.method || 'GET').toUpperCase();
 
-      if (method === 'POST' && response.ok && /registrat|booking|daftar|e-pasien/i.test(url)) {
-        const cloned = response.clone();
-        cloned.json().then((payload) => {
-          const kb =
-            payload?.data?.kode_booking ||
-            payload?.kode_booking ||
-            payload?.data?.registrasi?.kode_booking;
+      if (method === 'POST' && response.ok && /portal\/booking|registrations/i.test(url)) {
+        response.clone().json().then((payload) => {
+          const kb = payload?.data?.kode_booking || payload?.kode_booking;
           if (kb) {
             currentKode = kb;
             localStorage.setItem(STORAGE_KEY, kb);
@@ -299,8 +331,8 @@
     return response;
   };
 
-  // 5. Saat halaman /e-pasien pertama dibuka atau di-refresh: langsung tampilkan tiket aktif
   document.addEventListener('DOMContentLoaded', () => {
+    if (!isPatientAccount()) return;
     fetchLiveTicket(currentKode, false);
   });
 })();

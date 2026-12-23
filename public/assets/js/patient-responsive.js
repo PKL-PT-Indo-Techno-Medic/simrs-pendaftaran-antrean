@@ -6,11 +6,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Aktifkan drawer mobile HANYA untuk peran PASIEN (Admin/Admisi tetap utuh)
   // Diutamakan dari class body.role-pasien yang diset oleh server (layouts/admin.php)
+  const sidebarText = (sidebar.textContent || '').toUpperCase();
   const topbarText = (topbar.textContent || '').toUpperCase();
-  const isPatientView =
+  const isStaffView =
+    sidebarText.includes('SISTEM & AKSES') ||
+    sidebarText.includes('ANTREAN & LOKET') ||
+    /\b(ADMIN|ADMISI|APM_KIOSK)\b/.test(topbarText);
+
+  const isPatientView = !isStaffView && (
     document.body.classList.contains('role-pasien') ||
-    topbarText.includes('PASIEN ·') ||
-    topbarText.includes('(PASIEN)');
+    sidebarText.includes('PORTAL E-PASIEN') ||
+    topbarText.includes('PASIEN')
+  );
 
   if (!isPatientView) return;
 

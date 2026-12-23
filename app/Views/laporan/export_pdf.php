@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <title><?= esc($title) ?> | <?= esc($rsNama) ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <style>
         @page { size: A4 landscape; margin: 12mm; }
         body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #0f172a; margin: 0; }
@@ -18,7 +20,7 @@
 </head>
 <body>
     <div class="no-print">
-        <button onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;">🖨 Cetak / Simpan PDF</button>
+        <button onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Cetak / Simpan PDF</button>
     </div>
 
     <div class="kop">

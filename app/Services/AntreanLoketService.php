@@ -24,7 +24,7 @@ class AntreanLoketService
         'ESKALASI'      => ['jenis' => 'ESKALASI',  'tipe_loket' => 'ESKALASI_BPJS', 'prefix' => 'E'],
         'ESKALASI_BPJS' => ['jenis' => 'ESKALASI',  'tipe_loket' => 'ESKALASI_BPJS', 'prefix' => 'E'],
         'UMUM'          => ['jenis' => 'UMUM',      'tipe_loket' => 'UMUM',          'prefix' => 'U'],
-        'PRIORITAS'     => ['jenis' => 'PRIORITAS', 'tipe_loket' => 'PRIORITAS',     'prefix' => 'P'],
+        'PRIORITAS'     => ['jenis' => 'PRIORITAS' , 'tipe_loket' => 'PRIORITAS',     'prefix' => 'P'],
     ];
 
     /** @var array<string, string> */

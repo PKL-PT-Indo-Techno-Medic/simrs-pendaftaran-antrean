@@ -12,12 +12,14 @@
         <input type="date" id="genStart" class="input" value="<?= esc($defaultStart) ?>" required>
         <label style="font-size:12px;font-weight:600;">Sampai:</label>
         <input type="date" id="genEnd" class="input" value="<?= esc($defaultEnd) ?>" required>
-        <button type="submit" class="btn btn-primary">⚡ Generate Kuota Harian</button>
+        <button type="submit" class="btn btn-primary"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Generate Kuota Harian</button>
     </form>
 </div>
 
 <!-- Daftar & Kontrol Status Slot -->
-<div class="card card-panel">
+<div class="card card-panel" id="kuotaPanel"
+     data-api-url="<?= esc(base_url('api/admin/kuota-harian'), 'attr') ?>"
+     data-generate-url="<?= esc(base_url('api/admin/kuota-harian/generate'), 'attr') ?>">
     <div class="card-header-blue">
         <span>Tabel Kuota Harian</span>
     </div>
@@ -80,7 +82,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="modalTitle">Kontrol Slot Kuota</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="slotForm">
             <div class="modal-body">
@@ -118,9 +120,10 @@
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
+const kuotaCfg = document.getElementById('kuotaPanel').dataset;
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/kuota-harian') ?>',
+    endpoint: kuotaCfg.apiUrl,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -169,7 +172,7 @@ table.reload();
 document.getElementById('generateForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/admin/kuota-harian/generate') ?>', {
+        const res = await SimrsAdmin.apiRequest(kuotaCfg.generateUrl, {
             method: 'POST',
             body: {
                 tgl_mulai: document.getElementById('genStart').value,
@@ -206,7 +209,7 @@ document.getElementById('slotForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('slotId').value;
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/kuota-harian') ?>/${id}/slot`, {
+        const res = await SimrsAdmin.apiRequest(`${kuotaCfg.apiUrl}/${id}/slot`, {
             method: 'PATCH',
             body: {
                 status_slot: document.getElementById('status_slot').value,

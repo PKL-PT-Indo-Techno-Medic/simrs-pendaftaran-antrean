@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card card-panel">
+<div class="card card-panel" id="configsPanel" data-api-url="<?= esc(base_url('api/admin/configs'), 'attr') ?>">
     <div class="card-header-blue">
         <span>Tabel Konfigurasi Sistem RS</span>
         <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" id="btnAdd">+ Tambah Konfigurasi</button>
@@ -54,7 +54,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="modalTitle">Ubah Konfigurasi</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="entityForm">
             <div class="modal-body">
@@ -92,9 +92,10 @@
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
+const API_URL = document.getElementById('configsPanel').dataset.apiUrl;
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/configs') ?>',
+    endpoint: API_URL,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -165,7 +166,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
             config_value: document.getElementById('config_value').value,
         };
     try {
-        const url = id ? `<?= base_url('api/admin/configs') ?>/${id}` : '<?= base_url('api/admin/configs') ?>';
+        const url = id ? `${API_URL}/${id}` : API_URL;
         const res = await SimrsAdmin.apiRequest(url, { method: id ? 'PUT' : 'POST', body });
         SimrsAdmin.toast(res.message);
         closeModal();

@@ -43,6 +43,7 @@ class Filters extends BaseFilters
         'auth'          => \App\Filters\AuthFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
         'web_auth'      => \App\Filters\WebAuthFilter::class,
+        'csrf_header'   => \App\Filters\CsrfHeaderFilter::class,
     ];
 
     /**
@@ -88,6 +89,7 @@ class Filters extends BaseFilters
         ],
         'after' => [
             // 'honeypot',
+            'csrf_header' => ['except' => ['api/v1/*', 'api/ws-bpjs/*']],
             'secureheaders',
         ],
     ];

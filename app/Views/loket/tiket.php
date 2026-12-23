@@ -1,7 +1,8 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card" style="margin-bottom:18px;">
+<div class="card" style="margin-bottom:18px;" id="tiketConfig"
+     data-tiket-url="<?= esc(base_url('api/loket/tiket'), 'attr') ?>">
     <h3 style="margin-top:0;margin-bottom:6px;">Ambil Tiket Antrean Loket Admisi (Hook Task ID 1)</h3>
     <p style="margin-top:0;color:#475569;font-size:13px;">
         Pilih zona layanan poliklinik dan kategori antrean. Setiap pengambilan tiket otomatis mencatat timestamp milidetik <strong>Task ID 1</strong>.
@@ -52,16 +53,17 @@
         <div id="resKode" style="font-size:42px;font-weight:800;color:#0f766e;margin:8px 0;">-</div>
         <div id="resMeta" style="font-size:14px;font-weight:600;">-</div>
         <div id="resTask" style="font-size:12px;color:#475569;margin-top:8px;">-</div>
-        <button type="button" class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="window.print()">🖨 Cetak Tiket</button>
+        <button type="button" class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="window.print()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Cetak Tiket</button>
     </div>
 </div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
+const tiketUrl = document.getElementById('tiketConfig').dataset.tiketUrl;
 async function takeTicket(zona, jenis) {
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/tiket') ?>', {
+        const res = await SimrsAdmin.apiRequest(tiketUrl, {
             method: 'POST',
             body: { zona_layanan: zona, jenis_antrean: jenis }
         });

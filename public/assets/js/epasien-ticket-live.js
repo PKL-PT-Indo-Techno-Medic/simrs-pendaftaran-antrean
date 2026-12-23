@@ -227,7 +227,11 @@
           try { copied = document.execCommand('copy'); } catch {}
           tmp.remove();
         }
-        copyBtn.textContent = copied ? 'Tersalin ✓' : 'Pilih & Salin';
+        if (copied) {
+          copyBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Tersalin';
+        } else {
+          copyBtn.textContent = 'Pilih & Salin';
+        }
         setTimeout(() => { copyBtn.textContent = 'Salin Kode'; }, 2200);
       });
     }

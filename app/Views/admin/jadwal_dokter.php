@@ -77,7 +77,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="modalTitle">Tambah Jadwal Dokter</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="entityForm">
             <div class="modal-body">

@@ -3,9 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <title>SEP BPJS <?= esc($sep['noSep'] ?? '') ?> (<?= esc($paper) ?>)</title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <style>
-        @page { size: <?= $paper === 'A4' ? 'A4 portrait' : 'A5 landscape' ?>; margin: 10mm; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #000; margin: 16px auto; max-width: <?= $paper === 'A4' ? '190mm' : '195mm' ?>; }
+        @page paperA4 { size: A4 portrait; margin: 10mm; }
+        @page paperA5 { size: A5 landscape; margin: 10mm; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #000; margin: 16px auto; }
+        body.paper-a4 { page: paperA4; max-width: 190mm; }
+        body.paper-a5 { page: paperA5; max-width: 195mm; }
         .sheet { border: 1px solid #000; padding: 14px 18px; }
         .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 10px; }
         .header h2 { margin: 0; font-size: 15px; }
@@ -18,9 +23,9 @@
         @media print { .no-print { display: none; } body { margin: 0; } }
     </style>
 </head>
-<body>
+<body class="<?= $paper === 'A4' ? 'paper-a4' : 'paper-a5' ?>">
     <div class="no-print">
-        <button onclick="window.print()">🖨 Cetak SEP (<?= esc($paper) ?>)</button>
+        <button onclick="window.print()" style="display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Cetak SEP (<?= esc($paper) ?>)</button>
         <a href="?paper=A5">Format A5 Landscape</a>
         <a href="?paper=A4">Format A4</a>
     </div>
@@ -37,7 +42,7 @@
                 <h2>SURAT ELEGIBILITAS PESERTA (SEP) — BPJS KESEHATAN</h2>
                 <div><?= esc($rsNama) ?> (Kode Faskes: <?= esc($rsFaskes) ?>)</div>
             </div>
-            <div id="sepQr"></div>
+            <div id="sepQr" data-no-sep="<?= esc((string) ($sep['noSep'] ?? 'SEP'), 'attr') ?>"></div>
         </div>
 
         <?php $peserta = is_array($sep['peserta'] ?? null) ? $sep['peserta'] : []; ?>
@@ -75,7 +80,8 @@
 
     <script src="<?= base_url('assets/js/qrcode.js') ?>"></script>
     <script>
-        document.getElementById('sepQr').innerHTML = SimrsQr.toSvg(<?= json_encode((string) ($sep['noSep'] ?? 'SEP')) ?>, 72);
+        const sepQrEl = document.getElementById('sepQr');
+        sepQrEl.innerHTML = SimrsQr.toSvg(sepQrEl.dataset.noSep || 'SEP', 72);
     </script>
 </body>
 </html>

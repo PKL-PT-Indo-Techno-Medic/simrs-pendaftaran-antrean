@@ -1,7 +1,9 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="patient-layout-shell">
+<div class="patient-layout-shell" id="portalStatusConfig"
+     data-status-url="<?= esc(base_url('api/portal/status'), 'attr') ?>"
+     data-cancel-url="<?= esc(base_url('api/portal/cancel'), 'attr') ?>">
     <div class="card patient-card-pad" style="max-width:680px;margin-inline:auto;">
         <div class="patient-header-row">
             <h3 style="margin:0;">Cek Status &amp; Pembatalan Reservasi</h3>
@@ -43,13 +45,14 @@
 <script src="<?= base_url('assets/js/qrcode.js') ?>"></script>
 <script>
 const esc = SimrsAdmin.escapeHtml;
+const statusCfg = document.getElementById('portalStatusConfig').dataset;
 let loadedKode = '';
 
 document.getElementById('cekStatusForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const kode = document.getElementById('kodeBookingInput').value.trim();
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/portal/status') ?>?kode_booking=${encodeURIComponent(kode)}`);
+        const res = await SimrsAdmin.apiRequest(`${statusCfg.statusUrl}?kode_booking=${encodeURIComponent(kode)}`);
         const d = res.data || {};
         loadedKode = d.kode_booking || kode;
         document.getElementById('statusResultBox').style.display = 'block';
@@ -75,7 +78,7 @@ document.getElementById('cancelForm').addEventListener('submit', async (e) => {
     if (!kode || !alasan) return;
 
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/portal/cancel') ?>', {
+        const res = await SimrsAdmin.apiRequest(statusCfg.cancelUrl, {
             method: 'POST',
             body: { kode_booking: kode, alasan_batal: alasan }
         });

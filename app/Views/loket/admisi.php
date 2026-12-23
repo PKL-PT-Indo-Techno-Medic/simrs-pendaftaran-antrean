@@ -1,12 +1,18 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
+<div id="admisiConfig" hidden
+     data-base-url="<?= esc(base_url('api/loket'), 'attr') ?>"
+     data-antrean-url="<?= esc(base_url('api/loket/antrean'), 'attr') ?>"
+     data-panggil-url="<?= esc(base_url('api/loket/panggil'), 'attr') ?>"
+     data-eskalasi-url="<?= esc(base_url('api/loket/eskalasi-registrasi'), 'attr') ?>"
+     data-pasien-search-url="<?= esc(base_url('api/pasien/search'), 'attr') ?>"></div>
 <div class="form-grid" style="margin-bottom:18px;align-items:start;">
     <!-- Panel Kiri: Kontrol Pemanggilan Loket -->
     <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
             <h3 style="margin:0;">Meja Panggil Petugas Admisi</h3>
-            <a href="<?= base_url('display-tv') ?>" target="_blank" class="btn btn-outline btn-sm">Buka Display TV ↗</a>
+            <a href="<?= base_url('display-tv') ?>" target="_blank" class="btn btn-outline btn-sm">Buka Display TV <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a>
         </div>
 
         <div class="form-field">
@@ -27,11 +33,11 @@
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" class="btn btn-primary" style="min-height:48px;" id="btnCallNext">📢 Panggil Berikutnya (Task 2)</button>
-            <button type="button" class="btn btn-warning" style="min-height:48px;" id="btnCallPriority">⭐ Panggil Prioritas (Lansia/Difabel)</button>
-            <button type="button" class="btn btn-info" style="min-height:48px;background:#0284c7;color:#fff;" id="btnRecall" disabled>🔁 Panggil Ulang</button>
-            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#d97706;color:#b45309;" id="btnSkip" disabled>⏭ Lewati (LEWAT)</button>
-            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#0f766e;color:#0f766e;grid-column:1 / -1;" id="btnFinish" disabled>✓ Selesai Layani</button>
+            <button type="button" class="btn btn-primary" style="min-height:48px;" id="btnCallNext"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> Panggil Berikutnya (Task 2)</button>
+            <button type="button" class="btn btn-warning" style="min-height:48px;" id="btnCallPriority"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Panggil Prioritas (Lansia/Difabel)</button>
+            <button type="button" class="btn btn-info" style="min-height:48px;background:#0284c7;color:#fff;" id="btnRecall" disabled><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg> Panggil Ulang</button>
+            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#d97706;color:#b45309;" id="btnSkip" disabled><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg> Lewati (LEWAT)</button>
+            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#0f766e;color:#0f766e;grid-column:1 / -1;" id="btnFinish" disabled><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Selesai Layani</button>
         </div>
     </div>
 
@@ -45,7 +51,7 @@
         <form id="eskalasiForm">
             <div class="form-grid">
                 <div class="form-field">
-                    <label for="eskAntreanId">ID Tiket Loket Tertaut *</label>
+                    <label for="eskAntreanDisplay">ID Tiket Loket Tertaut *</label>
                     <input type="text" id="eskAntreanDisplay" class="input" readonly placeholder="Panggil tiket dahulu">
                     <input type="hidden" id="eskAntreanId">
                 </div>
@@ -110,7 +116,7 @@
 <div class="card card-panel">
     <div class="card-header-blue">
         <span>Tabel Antrean Loket Hari Ini</span>
-        <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" onclick="table.reload()">↻ Segarkan</button>
+        <button type="button" id="btnRefreshLoket" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Segarkan</button>
     </div>
     <div class="card-panel-body">
     <div class="toolbar">
@@ -169,6 +175,8 @@
 <?= $this->section('scripts') ?>
 <script>
 const esc = SimrsAdmin.escapeHtml;
+const admisiCfg = document.getElementById('admisiConfig').dataset;
+const ticketStore = new Map();
 let activeTicket = null;
 
 function setActiveTicket(t) {
@@ -200,7 +208,7 @@ function setActiveTicket(t) {
 }
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/loket/antrean') ?>',
+    endpoint: admisiCfg.antreanUrl,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -210,7 +218,10 @@ const table = SimrsAdmin.createServerTable({
     defaultSort: 'waktu_ambil_ms',
     defaultDir: 'asc',
     colCount: 7,
+    skipInitialLoad: true,
     renderRow: (row) => {
+        const id = Number(row.id);
+        ticketStore.set(id, row);
         const cls = row.status_antrean === 'DIPANGGIL' ? 'badge-success'
             : (row.status_antrean === 'MENUNGGU' ? 'badge-info'
             : (row.status_antrean === 'LEWAT' ? 'badge-warning' : 'badge-muted'));
@@ -230,27 +241,43 @@ const table = SimrsAdmin.createServerTable({
                 </td>
                 <td><span class="badge ${cls}">${esc(row.status_antrean)}</span></td>
                 <td>
-                    ${canDirectCall ? `<button class="btn btn-primary btn-sm" onclick="callSpecific(${Number(row.id)})">Panggil</button>` : ''}
-                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActive(${Number(row.id)}, '${esc(row.kode_tiket)}', '${esc(row.zona_layanan)}', '${esc(row.jenis_antrean)}', ${Number(row.jumlah_panggil)}, '${esc(row.t2_jam || '-')}')">Fokus</button>` : ''}
+                    ${canDirectCall ? `<button class="btn btn-primary btn-sm" onclick="callSpecific(${id})">Panggil</button>` : ''}
+                    ${row.status_antrean === 'DIPANGGIL' ? `<button class="btn btn-outline btn-sm" onclick="selectActiveById(${id})">Fokus</button>` : ''}
                 </td>
             </tr>
         `;
     }
 });
 
-window.selectActive = (id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, t2_jam) => {
-    setActiveTicket({ id, kode_tiket, zona_layanan, jenis_antrean, jumlah_panggil, t2_jam });
+// Smart Polling real-time tiap 4 detik tanpa reload & tanpa flicker (abaikan csrf_token saat diffing)
+const admisiPoller = SimrsAjax.createSmartPoller({
+    intervalMs: 4000,
+    fetcher: async () => {
+        const res = await SimrsAjax.request(table.getRequestUrl(), { cancelKey: 'loket_list' });
+        if (res.aborted || !res.ok) return null;
+        return { data: res.json?.data || [], meta: res.json?.meta || {} };
+    },
+    onChange: (payload) => {
+        table.applyData(payload);
+    },
+});
+admisiPoller.start();
+document.getElementById('btnRefreshLoket').addEventListener('click', () => admisiPoller.refreshNow());
+
+window.selectActiveById = (id) => {
+    const row = ticketStore.get(Number(id));
+    if (row) setActiveTicket(row);
 };
 
 window.callSpecific = async (ticketId) => {
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/panggil') ?>', {
+        const res = await SimrsAdmin.apiRequest(admisiCfg.panggilUrl, {
             method: 'POST',
             body: { loket_admisi_id: document.getElementById('activeLoketId').value, ticket_id: ticketId }
         });
         setActiveTicket(res.data);
         SimrsAdmin.toast(res.message);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
@@ -258,13 +285,13 @@ window.callSpecific = async (ticketId) => {
 
 document.getElementById('btnCallNext').addEventListener('click', async () => {
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/panggil') ?>', {
+        const res = await SimrsAdmin.apiRequest(admisiCfg.panggilUrl, {
             method: 'POST',
             body: { loket_admisi_id: document.getElementById('activeLoketId').value }
         });
         setActiveTicket(res.data);
         SimrsAdmin.toast(res.message);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
@@ -272,13 +299,13 @@ document.getElementById('btnCallNext').addEventListener('click', async () => {
 
 document.getElementById('btnCallPriority').addEventListener('click', async () => {
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/panggil') ?>', {
+        const res = await SimrsAdmin.apiRequest(admisiCfg.panggilUrl, {
             method: 'POST',
             body: { loket_admisi_id: document.getElementById('activeLoketId').value, hanya_prioritas: true }
         });
         setActiveTicket(res.data);
         SimrsAdmin.toast(res.message);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
@@ -287,13 +314,13 @@ document.getElementById('btnCallPriority').addEventListener('click', async () =>
 document.getElementById('btnRecall').addEventListener('click', async () => {
     if (!activeTicket) return;
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/loket') ?>/${activeTicket.id}/panggil-ulang`, {
+        const res = await SimrsAdmin.apiRequest(`${admisiCfg.baseUrl}/${activeTicket.id}/panggil-ulang`, {
             method: 'PATCH',
             body: { loket_admisi_id: document.getElementById('activeLoketId').value }
         });
         setActiveTicket(res.data);
         SimrsAdmin.toast(res.message);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
@@ -302,10 +329,10 @@ document.getElementById('btnRecall').addEventListener('click', async () => {
 document.getElementById('btnSkip').addEventListener('click', async () => {
     if (!activeTicket) return;
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/loket') ?>/${activeTicket.id}/lewat`, { method: 'PATCH', body: {} });
+        const res = await SimrsAdmin.apiRequest(`${admisiCfg.baseUrl}/${activeTicket.id}/lewat`, { method: 'PATCH', body: {} });
         SimrsAdmin.toast(res.message);
         setActiveTicket(null);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
@@ -314,39 +341,38 @@ document.getElementById('btnSkip').addEventListener('click', async () => {
 document.getElementById('btnFinish').addEventListener('click', async () => {
     if (!activeTicket) return;
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/loket') ?>/${activeTicket.id}/selesai`, { method: 'PATCH', body: {} });
+        const res = await SimrsAdmin.apiRequest(`${admisiCfg.baseUrl}/${activeTicket.id}/selesai`, { method: 'PATCH', body: {} });
         SimrsAdmin.toast(res.message);
         setActiveTicket(null);
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
     }
 });
 
-// Pencarian pasien cepat untuk form eskalasi
-let searchTimer = null;
-document.getElementById('eskPasienSearch').addEventListener('input', (e) => {
+// Pencarian pasien cepat untuk form eskalasi (debounce + cancelKey)
+document.getElementById('eskPasienSearch').addEventListener('input', SimrsAjax.debounce(async (e) => {
     const q = e.target.value.trim();
-    clearTimeout(searchTimer);
     if (q.length < 2) return;
-    searchTimer = setTimeout(async () => {
-        try {
-            const res = await SimrsAdmin.apiRequest(`<?= base_url('api/pasien/search') ?>?q=${encodeURIComponent(q)}&limit=10`);
-            const sel = document.getElementById('eskPasienId');
-            sel.innerHTML = '<option value="">-- Pilih Pasien --</option>' + res.data.map((p) =>
-                `<option value="${Number(p.id)}">${esc(p.no_rm)} — ${esc(p.nama_lengkap)} (BPJS: ${esc(p.no_bpjs || '-')})</option>`
-            ).join('');
-        } catch {
-            // ignore
-        }
-    }, 200);
-});
+    const res = await SimrsAjax.request(
+        `${admisiCfg.pasienSearchUrl}?q=${encodeURIComponent(q)}&limit=10`,
+        { method: 'GET', cancelKey: 'admisi_pasien_search' }
+    );
+    if (res.aborted || !res.ok) return;
+    const rows = res.json?.data || [];
+    const sel = document.getElementById('eskPasienId');
+    sel.innerHTML = '<option value="">-- Pilih Pasien --</option>' + rows.map((p) =>
+        `<option value="${Number(p.id)}">${SimrsAjax.esc(p.no_rm)} — ${SimrsAjax.esc(p.nama_lengkap)} (BPJS: ${SimrsAjax.esc(p.no_bpjs || '-')})</option>`
+    ).join('');
+}, 250));
 
 document.getElementById('eskalasiForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const formEl = e.currentTarget;
+    const submitBtn = formEl.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/eskalasi-registrasi') ?>', {
+        const res = await SimrsAdmin.apiRequest(admisiCfg.eskalasiUrl, {
             method: 'POST',
             body: {
                 antrean_loket_id: document.getElementById('eskAntreanId').value,
@@ -370,15 +396,17 @@ document.getElementById('eskalasiForm').addEventListener('submit', async (e) => 
             formEl.insertAdjacentElement('beforebegin', banner);
         }
         banner.innerHTML =
-            `<strong>✓ ${esc(res.message)}</strong><br>` +
+            `<strong style="display:inline-flex;align-items:center;gap:5px;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> ${esc(res.message)}</strong><br>` +
             `Kode Booking: <strong>${esc(d.kode_booking || '-')}</strong> | No. Rawat: <strong>${esc(d.no_rawat || '-')}</strong> | No. Antrean: <strong>${esc(d.nomor_antrean_poli || '-')}</strong> | Status: <strong>${esc(d.status_antrean || '-')}</strong>${sepInfo}`;
         SimrsAdmin.toast(res.message);
         if (d.status_antrean === 'CHECKED_IN') {
             setActiveTicket(null);
         }
-        table.reload();
+        admisiPoller.refreshNow();
     } catch (err) {
         SimrsAdmin.toast(err.message, 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 });
 </script>

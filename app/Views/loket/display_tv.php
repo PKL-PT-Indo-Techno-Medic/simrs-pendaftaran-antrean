@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($title) ?> | <?= esc($rsNama) ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('assets/img/favicon-32x32.png?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="16x16" href="<?= base_url('assets/img/favicon-16x16.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('assets/img/apple-touch-icon.png?v=2') ?>">
     <style>
         * { box-sizing: border-box; }
         body {
@@ -381,10 +386,8 @@
 <body>
 <header>
     <div class="brand-wrap">
-        <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 10h6"/><path d="M12 7v6"/>
-            </svg>
+        <div class="brand-icon" style="background:transparent;border:none;">
+            <img src="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>" alt="Logo Anu Medicine Internasional" width="42" height="42" style="display:block;width:42px;height:42px;border-radius:10px;">
         </div>
         <div>
             <h1>Display Informasi Antrean Loket Admisi - <?= $zona ? "Zona {$zona}" : 'Semua Zona' ?></h1>
@@ -405,7 +408,7 @@
             <?php if ($zona === 2): ?><span class="dot-live"></span><?php endif; ?>
             Zona 2
         </a>
-        <button type="button" id="btnAudio" class="pill-btn">🔊 Aktifkan Suara TTS</button>
+        <button type="button" id="btnAudio" class="pill-btn"><svg id="btnAudioIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg><span id="btnAudioLabel">Aktifkan Suara TTS</span></button>
 
         <div class="clock-box">
             <div class="clock-top">
@@ -465,8 +468,14 @@
     <span>Pasien Baru harap siapkan KTP · Pasien Lama BPJS silakan gunakan Anjungan Pendaftaran Mandiri (APM)</span>
 </footer>
 
+<div id="displayConfig" hidden
+     data-zona="<?= $zona !== null ? esc((string) $zona, 'attr') : '' ?>"
+     data-stream-url="<?= esc(base_url('api/display/stream'), 'attr') ?>"
+     data-status-url="<?= esc(base_url('api/display/status'), 'attr') ?>"></div>
+<script src="<?= base_url('assets/js/simrs-ajax.js?v=1') ?>"></script>
 <script>
-const zonaFilter = <?= $zona !== null ? (int) $zona : 'null' ?>;
+const displayCfg = document.getElementById('displayConfig').dataset;
+const zonaFilter = displayCfg.zona ? Number(displayCfg.zona) : null;
 let audioEnabled = false;
 let lastEventToken = null;
 
@@ -480,16 +489,27 @@ function updateClock() {
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     const ss = String(now.getSeconds()).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
     document.getElementById('clockEl').textContent = `${hh}.${mm}.${ss}`;
-    document.getElementById('dateEl').textContent = now.toISOString().slice(0, 10);
+    document.getElementById('dateEl').textContent = `${yyyy}-${mo}-${dd}`;
 }
 setInterval(updateClock, 1000);
 updateClock();
 
 document.getElementById('btnAudio').addEventListener('click', () => {
     audioEnabled = !audioEnabled;
-    document.getElementById('btnAudio').textContent = audioEnabled ? '🔊 Suara TTS Aktif' : '🔊 Aktifkan Suara TTS';
-    document.getElementById('btnAudio').classList.toggle('active', audioEnabled);
+    const audioBtn = document.getElementById('btnAudio');
+    const audioIcon = document.getElementById('btnAudioIcon');
+    const audioLabel = document.getElementById('btnAudioLabel');
+    if (audioIcon) {
+        audioIcon.innerHTML = audioEnabled
+            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>';
+    }
+    if (audioLabel) audioLabel.textContent = audioEnabled ? 'Suara TTS Aktif' : 'Aktifkan Suara TTS';
+    audioBtn.classList.toggle('active', audioEnabled);
     if (audioEnabled && 'speechSynthesis' in window) {
         const testUtter = new SpeechSynthesisUtterance('Audio panggilan antrean aktif.');
         testUtter.lang = 'id-ID';
@@ -605,27 +625,36 @@ function renderSnapshot(snap) {
 const query = zonaFilter ? `?zona=${zonaFilter}` : '';
 
 if ('EventSource' in window) {
-    const es = new EventSource(`<?= base_url('api/display/stream') ?>${query}`);
+    const es = new EventSource(`${displayCfg.streamUrl}${query}`);
     es.addEventListener('display_update', (ev) => {
-        document.getElementById('connStatus').textContent = `SSE Terhubung · Sinkron ${new Date().toLocaleTimeString('id-ID')}`;
-        renderSnapshot(JSON.parse(ev.data));
+        try {
+            const snap = JSON.parse(ev.data);
+            document.getElementById('connStatus').textContent = `SSE Terhubung · Sinkron ${new Date().toLocaleTimeString('id-ID')}`;
+            renderSnapshot(snap);
+        } catch {
+            // ignore malformed SSE event payload
+        }
     });
     es.onerror = () => {
         document.getElementById('connStatus').textContent = 'Mode fallback polling aktif (4s)';
     };
 }
 
-async function pollStatus() {
-    try {
-        const res = await fetch(`<?= base_url('api/display/status') ?>${query}`);
-        const json = await res.json();
-        if (json.data) renderSnapshot(json.data);
-    } catch {
-        // ignore transient network error
-    }
-}
-pollStatus();
-setInterval(pollStatus, 4000);
+const displayPoller = SimrsAjax.createSmartPoller({
+    intervalMs: 4000,
+    fetcher: async () => {
+        const res = await SimrsAjax.request(`${displayCfg.statusUrl}${query}`, {
+            method: 'GET',
+            cancelKey: 'display_status',
+        });
+        if (res.aborted || !res.ok || !res.json?.data) return null;
+        return res.json.data;
+    },
+    onChange: (snap) => {
+        renderSnapshot(snap);
+    },
+});
+displayPoller.start();
 </script>
 </body>
 </html>

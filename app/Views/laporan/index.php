@@ -1,7 +1,13 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card" style="margin-bottom:16px;">
+<div class="card" style="margin-bottom:16px;" id="laporanConfig"
+     data-kunjungan-url="<?= esc(base_url('api/laporan/kunjungan'), 'attr') ?>"
+     data-task-url="<?= esc(base_url('api/laporan/task-compliance'), 'attr') ?>"
+     data-rekap-url="<?= esc(base_url('api/laporan/rekap'), 'attr') ?>"
+     data-export-url="<?= esc(base_url('api/laporan/export'), 'attr') ?>"
+     data-thermal-base-url="<?= esc(base_url('cetak/thermal'), 'attr') ?>"
+     data-sep-base-url="<?= esc(base_url('cetak/sep'), 'attr') ?>">
     <div class="toolbar">
         <div class="filter-group">
             <input type="text" id="searchInput" class="input" placeholder="Cari Kode Booking, No. Rawat, No. RM, Nama...">
@@ -54,8 +60,8 @@
         </div>
 
         <div class="filter-group">
-            <button type="button" class="btn btn-outline" id="btnExportCsv">📥 Export CSV</button>
-            <button type="button" class="btn btn-primary" id="btnExportPdf">🖨 Export PDF</button>
+            <button type="button" class="btn btn-outline" id="btnExportCsv"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Export CSV</button>
+            <button type="button" class="btn btn-primary" id="btnExportPdf"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Export PDF</button>
         </div>
     </div>
 
@@ -63,8 +69,8 @@
         <button type="button" class="btn btn-primary btn-sm" id="tabBtnKunjungan" onclick="switchTab('kunjungan')">Riwayat Kunjungan Harian</button>
         <button type="button" class="btn btn-outline btn-sm" id="tabBtnTask" onclick="switchTab('task')">Kepatuhan Waktu Tunggu Task ID</button>
         <button type="button" class="btn btn-outline btn-sm" id="tabBtnRekap" onclick="switchTab('rekap')">Rekap Agregasi</button>
-        <a href="<?= base_url('cetak/thermal/PREVIEW-001?width=80') ?>" target="_blank" class="btn btn-outline btn-sm" style="margin-left:auto;">Preview Struk Thermal 80mm ↗</a>
-        <a href="<?= base_url('cetak/sep/SEP-PREVIEW-001?paper=A5') ?>" target="_blank" class="btn btn-outline btn-sm">Preview SEP A5 ↗</a>
+        <a href="<?= base_url('cetak/thermal/PREVIEW-001?width=80') ?>" target="_blank" class="btn btn-outline btn-sm" style="margin-left:auto;">Preview Struk Thermal 80mm <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a>
+        <a href="<?= base_url('cetak/sep/SEP-PREVIEW-001?paper=A5') ?>" target="_blank" class="btn btn-outline btn-sm">Preview SEP A5 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a>
     </div>
 </div>
 
@@ -171,9 +177,10 @@
 <?= $this->section('scripts') ?>
 <script>
 const esc = SimrsAdmin.escapeHtml;
+const lapCfg = document.getElementById('laporanConfig').dataset;
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/laporan/kunjungan') ?>',
+    endpoint: lapCfg.kunjunganUrl,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -214,8 +221,8 @@ const table = SimrsAdmin.createServerTable({
             </td>
             <td><span class="badge badge-info">${esc(row.status_antrean)}</span></td>
             <td>
-                <a href="<?= base_url('cetak/thermal') ?>/${encodeURIComponent(row.kode_booking)}?width=80" target="_blank" class="btn btn-outline btn-sm">Thermal</a>
-                ${row.no_sep ? `<a href="<?= base_url('cetak/sep') ?>/${encodeURIComponent(row.no_sep)}?paper=A5" target="_blank" class="btn btn-outline btn-sm">SEP A5</a>` : ''}
+                <a href="${lapCfg.thermalBaseUrl}/${encodeURIComponent(row.kode_booking)}?width=80" target="_blank" class="btn btn-outline btn-sm">Thermal</a>
+                ${row.no_sep ? `<a href="${lapCfg.sepBaseUrl}/${encodeURIComponent(row.no_sep)}?paper=A5" target="_blank" class="btn btn-outline btn-sm">SEP A5</a>` : ''}
             </td>
         </tr>
     `
@@ -236,7 +243,7 @@ async function loadTaskCompliance() {
         kanal: document.getElementById('filterKanal').value,
         search: document.getElementById('searchInput').value.trim(),
     });
-    const res = await SimrsAdmin.apiRequest(`<?= base_url('api/laporan/task-compliance') ?>?${qs.toString()}`);
+    const res = await SimrsAdmin.apiRequest(`${lapCfg.taskUrl}?${qs.toString()}`);
     const body = document.getElementById('taskBody');
     const notice = document.getElementById('taskNotice');
     if (res.notice) {
@@ -276,7 +283,7 @@ async function loadRekap() {
         poli_id: document.getElementById('filterPoli').value,
         penjamin_id: document.getElementById('filterPenjamin').value,
     });
-    const res = await SimrsAdmin.apiRequest(`<?= base_url('api/laporan/rekap') ?>?${qs.toString()}`);
+    const res = await SimrsAdmin.apiRequest(`${lapCfg.rekapUrl}?${qs.toString()}`);
     const rows = res.data || [];
     document.getElementById('rekapBody').innerHTML = rows.length === 0
         ? '<tr><td colspan="7" style="text-align:center;color:#64748b;">Belum ada data rekap pada filter ini.</td></tr>'
@@ -319,7 +326,7 @@ function buildExportUrl(format) {
         status: document.getElementById('filterStatus').value,
         search: document.getElementById('searchInput').value.trim(),
     });
-    return `<?= base_url('api/laporan/export') ?>?${qs.toString()}`;
+    return `${lapCfg.exportUrl}?${qs.toString()}`;
 }
 
 document.getElementById('btnExportCsv').addEventListener('click', () => {

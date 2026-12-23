@@ -4,6 +4,7 @@
  */
 window.SimrsAdmin = (() => {
     function getCsrfToken() {
+        if (window.SimrsAjax) return window.SimrsAjax.getCsrfToken();
         const meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? meta.getAttribute('content') : '';
     }
@@ -14,10 +15,15 @@ window.SimrsAdmin = (() => {
     }
 
     function updateCsrfToken(token) {
+        if (window.SimrsAjax) {
+            window.SimrsAjax.updateCsrfToken(token);
+            return;
+        }
         if (!token) return;
         const meta = document.querySelector('meta[name="csrf-token"]');
         if (meta) meta.setAttribute('content', token);
-        document.querySelectorAll('input[name="csrf_test_name"]').forEach((el) => {
+        const csrfName = document.querySelector('meta[name="csrf-name"]')?.getAttribute('content') || 'csrf_test_name';
+        document.querySelectorAll(`input[name="${csrfName}"]`).forEach((el) => {
             el.value = token;
         });
     }
@@ -48,6 +54,30 @@ window.SimrsAdmin = (() => {
     }
 
     async function apiRequest(url, options = {}) {
+        if (window.SimrsAjax) {
+            const res = await window.SimrsAjax.request(url, {
+                method: options.method || 'GET',
+                data: options.body !== undefined ? options.body : options.data,
+                headers: options.headers,
+                cancelKey: options.cancelKey,
+                timeoutMs: options.timeoutMs,
+            });
+            if (res.aborted) {
+                const abortErr = new Error('Permintaan dibatalkan.');
+                abortErr.aborted = true;
+                throw abortErr;
+            }
+            const json = res.json || {};
+            if (!res.ok) {
+                const errMsg = json.message || `Permintaan gagal (HTTP ${res.status})`;
+                const err = new Error(errMsg);
+                err.status = res.status;
+                err.errors = json.errors || {};
+                throw err;
+            }
+            return json;
+        }
+
         const method = (options.method || 'GET').toUpperCase();
         const headers = Object.assign(
             {
@@ -66,9 +96,17 @@ window.SimrsAdmin = (() => {
         }
 
         const res = await fetch(url, Object.assign({}, options, { method, headers }));
+        const nextCsrf = res.headers.get('X-CSRF-HASH');
+        if (nextCsrf) {
+            updateCsrfToken(nextCsrf);
+        }
+        if (res.status === 401) {
+            window.location.href = '/login';
+            throw new Error('Sesi berakhir, mengalihkan ke halaman login...');
+        }
         const json = await res.json().catch(() => ({}));
-        if (json.csrf_token) {
-            updateCsrfToken(json.csrf_token);
+        if (json.csrf_hash || json.csrf_token) {
+            updateCsrfToken(json.csrf_hash || json.csrf_token);
         }
 
         if (!res.ok) {
@@ -98,7 +136,7 @@ window.SimrsAdmin = (() => {
         const searchInput = config.searchSelector ? document.querySelector(config.searchSelector) : null;
         const perPageSelect = config.perPageSelector ? document.querySelector(config.perPageSelector) : null;
 
-        async function load() {
+        function buildQueryUrl() {
             const qs = new URLSearchParams({
                 page: state.page,
                 per_page: state.per_page,
@@ -111,25 +149,33 @@ window.SimrsAdmin = (() => {
                     qs.set(k, v);
                 }
             });
+            return `${config.endpoint}?${qs.toString()}`;
+        }
 
+        function applyData(res) {
+            const rows = (res && res.data) || [];
+            const meta = (res && res.meta) || {};
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${config.colCount || 6}" style="text-align:center;color:#64748b;">Tidak ada data yang sesuai.</td></tr>`;
+            } else {
+                tbody.innerHTML = rows.map(config.renderRow).join('');
+            }
+
+            if (metaInfo) {
+                metaInfo.textContent = `Halaman ${meta.current_page || 1} dari ${meta.total_pages || 1} (Total ${meta.total_data || 0} data)`;
+            }
+            if (prevBtn) prevBtn.disabled = !meta.has_prev;
+            if (nextBtn) nextBtn.disabled = !meta.has_next;
+        }
+
+        async function load() {
             tbody.innerHTML = `<tr><td colspan="${config.colCount || 6}" style="text-align:center;color:#64748b;">Memuat data...</td></tr>`;
             try {
-                const res = await apiRequest(`${config.endpoint}?${qs.toString()}`);
-                const rows = res.data || [];
-                const meta = res.meta || {};
-
-                if (rows.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="${config.colCount || 6}" style="text-align:center;color:#64748b;">Tidak ada data yang sesuai.</td></tr>`;
-                } else {
-                    tbody.innerHTML = rows.map(config.renderRow).join('');
-                }
-
-                if (metaInfo) {
-                    metaInfo.textContent = `Halaman ${meta.current_page || 1} dari ${meta.total_pages || 1} (Total ${meta.total_data || 0} data)`;
-                }
-                if (prevBtn) prevBtn.disabled = !meta.has_prev;
-                if (nextBtn) nextBtn.disabled = !meta.has_next;
+                const res = await apiRequest(buildQueryUrl());
+                applyData(res);
             } catch (e) {
+                if (e.aborted) return;
                 tbody.innerHTML = `<tr><td colspan="${config.colCount || 6}" style="text-align:center;color:#dc2626;">${escapeHtml(e.message)}</td></tr>`;
             }
         }
@@ -196,8 +242,10 @@ window.SimrsAdmin = (() => {
             });
         }
 
-        load();
-        return { reload: load, state };
+        if (!config.skipInitialLoad) {
+            load();
+        }
+        return { reload: load, getRequestUrl: buildQueryUrl, applyData, state };
     }
 
     return {

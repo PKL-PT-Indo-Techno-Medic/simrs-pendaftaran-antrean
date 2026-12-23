@@ -1,7 +1,9 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card" style="margin-bottom:16px;">
+<div class="card" style="margin-bottom:16px;" id="monitoringConfig"
+     data-audit-url="<?= esc(base_url('api/admin/monitoring/audit-logs'), 'attr') ?>"
+     data-bridging-url="<?= esc(base_url('api/admin/monitoring/bridging-logs'), 'attr') ?>">
     <div class="filter-group">
         <button type="button" class="btn btn-primary btn-sm" id="btnTabAudit" onclick="switchMonTab('audit')">Penelusuran AUDIT_LOGS (Diff JSON)</button>
         <button type="button" class="btn btn-outline btn-sm" id="btnTabBridging" onclick="switchMonTab('bridging')">Monitor BRIDGING_LOGS &amp; Retry</button>
@@ -56,7 +58,7 @@
 <div class="card card-panel" id="panelBridging" style="display:none;">
     <div class="card-header-blue">
         <span>Tabel BRIDGING_LOGS &amp; Retry</span>
-        <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" onclick="bridgeTable.reload()">↻ Segarkan</button>
+        <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" onclick="bridgeTable.reload()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Segarkan</button>
     </div>
     <div class="card-panel-body">
     <div class="toolbar">
@@ -109,7 +111,7 @@
     <div class="modal" style="max-width:720px;">
         <div class="modal-header">
             <h3 id="diffTitle">Perbandingan Data Lama vs Data Baru</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeDiff()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeDiff()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <div class="modal-body">
             <div class="table-wrap">
@@ -132,10 +134,11 @@
 <?= $this->section('scripts') ?>
 <script>
 const esc = SimrsAdmin.escapeHtml;
+const monCfg = document.getElementById('monitoringConfig').dataset;
 const auditStore = new Map();
 
 const auditTable = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/monitoring/audit-logs') ?>',
+    endpoint: monCfg.auditUrl,
     tbodySelector: '#auditBody',
     metaSelector: '#auditMeta',
     prevSelector: '#auditPrev',
@@ -172,7 +175,7 @@ const auditTable = SimrsAdmin.createServerTable({
 });
 
 const bridgeTable = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/monitoring/bridging-logs') ?>',
+    endpoint: monCfg.bridgingUrl,
     tbodySelector: '#bridgeBody',
     metaSelector: '#bridgeMeta',
     prevSelector: '#bridgePrev',
@@ -204,7 +207,7 @@ const bridgeTable = SimrsAdmin.createServerTable({
                 </td>
                 <td style="font-size:12px;max-width:260px;">${esc(row.error_message || '-')}</td>
                 <td>
-                    ${canRetry ? `<button type="button" class="btn btn-warning btn-sm" onclick="retryBridging(${Number(row.id)})">🔄 Kirim Ulang (Retry)</button>` : '-'}
+                    ${canRetry ? `<button type="button" class="btn btn-warning btn-sm" onclick="retryBridging(${Number(row.id)})"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Kirim Ulang (Retry)</button>` : '-'}
                 </td>
             </tr>
         `;
@@ -234,7 +237,7 @@ function closeDiff() {
 
 window.retryBridging = async (id) => {
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/monitoring/bridging-logs') ?>/${id}/retry`, {
+        const res = await SimrsAdmin.apiRequest(`${monCfg.bridgingUrl}/${id}/retry`, {
             method: 'POST',
             body: {}
         });

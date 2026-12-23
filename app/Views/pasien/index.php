@@ -1,7 +1,11 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="patient-layout-shell">
+<div class="patient-layout-shell" id="pasienConfig"
+     data-api-url="<?= esc(base_url('api/pasien'), 'attr') ?>"
+     data-search-url="<?= esc(base_url('api/pasien/search'), 'attr') ?>"
+     data-next-norm-url="<?= esc(base_url('api/pasien/next-no-rm'), 'attr') ?>"
+     data-merge-url="<?= esc(base_url('api/core/pasien/merge'), 'attr') ?>">
 <!-- Pencarian Instan (<500 ms) -->
 <div class="card patient-card-pad" style="margin-bottom:18px;">
     <div class="patient-header-row" style="margin-bottom:10px;">
@@ -11,7 +15,7 @@
         </div>
         <div class="patient-action-group">
             <span id="searchLatencyBadge" class="badge badge-muted">Siap mencari</span>
-            <button type="button" class="btn btn-warning" id="btnMergeOpen">⇄ Merge No. RM (Dev 1)</button>
+            <button type="button" class="btn btn-warning" id="btnMergeOpen"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg> Merge No. RM (Dev 1)</button>
             <button type="button" class="btn btn-primary" id="btnAdd">+ Pasien Baru (Loket)</button>
         </div>
     </div>
@@ -81,7 +85,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="modalTitle">Pendaftaran Pasien Baru</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="entityForm">
             <div class="modal-body">
@@ -145,7 +149,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3>Merge No. RM Ganda (Endpoint Subsistem A / Dev 1)</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeMergeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeMergeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="mergeForm">
             <div class="modal-body">
@@ -185,9 +189,11 @@
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
+const pasienCfg = document.getElementById('pasienConfig').dataset;
+const API_URL = pasienCfg.apiUrl;
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/pasien') ?>',
+    endpoint: API_URL,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -229,49 +235,58 @@ const table = SimrsAdmin.createServerTable({
     }
 });
 
-// Pencarian Instan (<500 ms) via AJAX
-let instantTimer = null;
-document.getElementById('instantSearchBox').addEventListener('input', (e) => {
-    const q = e.target.value.trim();
-    const box = document.getElementById('instantSearchResults');
-    const badge = document.getElementById('searchLatencyBadge');
-    clearTimeout(instantTimer);
+// Pencarian Instan (<500 ms) via SimrsAjax (debounce + AbortController cancelKey)
+const instantSearchBox = document.getElementById('instantSearchBox');
+const instantSearchResults = document.getElementById('instantSearchResults');
+const searchLatencyBadge = document.getElementById('searchLatencyBadge');
 
-    if (q.length < 2) {
-        box.innerHTML = '';
-        badge.textContent = 'Siap mencari';
-        badge.className = 'badge badge-muted';
-        return;
-    }
-
-    instantTimer = setTimeout(async () => {
-        const t0 = performance.now();
-        try {
-            const res = await SimrsAdmin.apiRequest(`<?= base_url('api/pasien/search') ?>?q=${encodeURIComponent(q)}&limit=8`);
-            const ms = Math.round((performance.now() - t0) * 10) / 10;
-            badge.textContent = `${res.data.length} hasil (${ms} ms)`;
-            badge.className = ms < 500 ? 'badge badge-success' : 'badge badge-warning';
-
-            if (res.data.length === 0) {
-                box.innerHTML = '<div style="font-size:13px;color:#64748b;">Pasien tidak ditemukan. Gunakan tombol "+ Pasien Baru (Loket)" jika pasien belum memiliki No. RM.</div>';
-                return;
-            }
-
-            box.innerHTML = res.data.map((p) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
-                    <div>
-                        <strong>${esc(p.no_rm)}</strong> — ${esc(p.nama_lengkap)}
-                        <span style="font-size:12px;color:#475569;margin-left:8px;">NIK: ${esc(p.nik || 'NULL')} · BPJS: ${esc(p.no_bpjs || '-')}</span>
-                    </div>
-                    <span class="badge badge-info">${esc(p.status_pasien)}</span>
-                </div>
-            `).join('');
-        } catch (err) {
-            badge.textContent = 'Error';
-            badge.className = 'badge badge-danger';
+if (instantSearchBox && instantSearchResults && searchLatencyBadge) {
+    const runInstantSearch = SimrsAjax.debounce(async () => {
+        const q = instantSearchBox.value.trim();
+        if (q.length < 2) {
+            instantSearchResults.innerHTML = '';
+            searchLatencyBadge.textContent = 'Siap mencari';
+            searchLatencyBadge.className = 'badge badge-muted';
+            return;
         }
-    }, 180);
-});
+
+        const t0 = performance.now();
+        const res = await SimrsAjax.request(
+            `${pasienCfg.searchUrl}?q=${encodeURIComponent(q)}&limit=8`,
+            { method: 'GET', cancelKey: 'pasien_search' }
+        );
+
+        if (res.aborted) return; // Abaikan request lama yang dibatalkan
+        if (!res.ok) {
+            searchLatencyBadge.textContent = 'Error';
+            searchLatencyBadge.className = 'badge badge-danger';
+            instantSearchResults.innerHTML = `<div style="font-size:13px;color:#dc2626;">${SimrsAjax.esc(res.json?.message || 'Gagal mencari pasien.')}</div>`;
+            return;
+        }
+
+        const rows = res.json?.data || res.json?.items || [];
+        const ms = Math.round((performance.now() - t0) * 10) / 10;
+        searchLatencyBadge.textContent = `${rows.length} hasil (${ms} ms)`;
+        searchLatencyBadge.className = ms < 500 ? 'badge badge-success' : 'badge badge-warning';
+
+        if (rows.length === 0) {
+            instantSearchResults.innerHTML = '<div style="font-size:13px;color:#64748b;">Pasien tidak ditemukan. Gunakan tombol "+ Pasien Baru (Loket)" jika pasien belum memiliki No. RM.</div>';
+            return;
+        }
+
+        instantSearchResults.innerHTML = rows.map((p) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:6px;background:#f8fafc;">
+                <div>
+                    <strong>${SimrsAjax.esc(p.no_rm)}</strong> — ${SimrsAjax.esc(p.nama_lengkap)}
+                    <span style="font-size:12px;color:#475569;margin-left:8px;">NIK: ${SimrsAjax.esc(p.nik || 'Darurat/Kosong')} · BPJS: ${SimrsAjax.esc(p.no_bpjs || '-')}</span>
+                </div>
+                <span class="badge badge-info">${SimrsAjax.esc(p.status_pasien)}</span>
+            </div>
+        `).join('');
+    }, 250);
+
+    instantSearchBox.addEventListener('input', runInstantSearch);
+}
 
 function syncDaruratNikState() {
     const isDarurat = document.getElementById('is_darurat_bayi').checked;
@@ -298,7 +313,7 @@ document.getElementById('btnAdd').addEventListener('click', async () => {
     document.getElementById('is_darurat_bayi').checked = false;
     syncDaruratNikState();
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/pasien/next-no-rm') ?>');
+        const res = await SimrsAdmin.apiRequest(pasienCfg.nextNormUrl);
         document.getElementById('no_rm_preview').value = res.no_rm || 'Otomatis';
     } catch {
         document.getElementById('no_rm_preview').value = 'Otomatis saat disimpan';
@@ -326,7 +341,7 @@ window.editRow = (id) => {
 
 window.toggleRow = async (id) => {
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/pasien') ?>/${id}/status`, { method: 'PATCH', body: {} });
+        const res = await SimrsAdmin.apiRequest(`${API_URL}/${id}/status`, { method: 'PATCH', body: {} });
         SimrsAdmin.toast(res.message);
         table.reload();
     } catch (e) {
@@ -348,7 +363,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         alamat: document.getElementById('alamat').value,
     };
     try {
-        const url = id ? `<?= base_url('api/pasien') ?>/${id}` : '<?= base_url('api/pasien') ?>';
+        const url = id ? `${API_URL}/${id}` : API_URL;
         const res = await SimrsAdmin.apiRequest(url, { method: id ? 'PUT' : 'POST', body });
         SimrsAdmin.toast(res.message);
         closeModal();
@@ -363,22 +378,29 @@ function closeMergeModal() {
     document.getElementById('mergeModal').classList.remove('open');
 }
 
-async function populateMergeSelect(queryInputId, selectId) {
+async function populateMergeSelect(queryInputId, selectId, cancelKey) {
     const q = document.getElementById(queryInputId).value.trim();
     if (q.length < 2) return;
-    try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/pasien/search') ?>?q=${encodeURIComponent(q)}&limit=10`);
-        const sel = document.getElementById(selectId);
-        sel.innerHTML = '<option value="">-- Pilih Pasien --</option>' + res.data.map((p) =>
-            `<option value="${Number(p.id)}">${esc(p.no_rm)} — ${esc(p.nama_lengkap)} (NIK: ${esc(p.nik || 'NULL')})</option>`
-        ).join('');
-    } catch {
-        // ignore transient search error
-    }
+    const res = await SimrsAjax.request(
+        `${pasienCfg.searchUrl}?q=${encodeURIComponent(q)}&limit=10`,
+        { method: 'GET', cancelKey }
+    );
+    if (res.aborted || !res.ok) return;
+    const rows = res.json?.data || [];
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = '<option value="">-- Pilih Pasien --</option>' + rows.map((p) =>
+        `<option value="${Number(p.id)}">${SimrsAjax.esc(p.no_rm)} — ${SimrsAjax.esc(p.nama_lengkap)} (NIK: ${SimrsAjax.esc(p.nik || 'Darurat/Kosong')})</option>`
+    ).join('');
 }
 
-document.getElementById('mergeSourceQuery').addEventListener('input', () => populateMergeSelect('mergeSourceQuery', 'mergeSourceId'));
-document.getElementById('mergeTargetQuery').addEventListener('input', () => populateMergeSelect('mergeTargetQuery', 'mergeTargetId'));
+document.getElementById('mergeSourceQuery').addEventListener(
+    'input',
+    SimrsAjax.debounce(() => populateMergeSelect('mergeSourceQuery', 'mergeSourceId', 'merge_source_search'), 250)
+);
+document.getElementById('mergeTargetQuery').addEventListener(
+    'input',
+    SimrsAjax.debounce(() => populateMergeSelect('mergeTargetQuery', 'mergeTargetId', 'merge_target_search'), 250)
+);
 
 document.getElementById('btnMergeOpen').addEventListener('click', () => {
     document.getElementById('mergeForm').reset();
@@ -397,7 +419,7 @@ document.getElementById('mergeForm').addEventListener('submit', async (e) => {
     }
 
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/core/pasien/merge') ?>', {
+        const res = await SimrsAdmin.apiRequest(pasienCfg.mergeUrl, {
             method: 'POST',
             body: {
                 source_pasien_id: Number(sourceId),

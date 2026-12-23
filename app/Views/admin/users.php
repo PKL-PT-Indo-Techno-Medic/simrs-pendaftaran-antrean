@@ -1,7 +1,9 @@
 <?= $this->extend('layouts/admin') ?>
 
 <?= $this->section('content') ?>
-<div class="card card-panel">
+<div class="card card-panel" id="usersPanel"
+     data-api-url="<?= esc(base_url('api/admin/users'), 'attr') ?>"
+     data-current-admin-id="<?= (int) ($currentUser['id'] ?? 0) ?>">
     <div class="card-header-blue">
         <span>Tabel Pengguna &amp; Role (RBAC)</span>
         <button type="button" class="btn btn-sm" style="background:#ffffff;color:#1e88e5;" id="btnAdd">+ Tambah User</button>
@@ -62,7 +64,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="modalTitle">Tambah Pengguna</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closeModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="entityForm">
             <div class="modal-body">
@@ -116,7 +118,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 id="pwModalTitle">Reset Kata Sandi</h3>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closePwModal()">✕</button>
+            <button type="button" class="btn btn-outline btn-sm" aria-label="Tutup" onclick="closePwModal()"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <form id="pwForm">
             <div class="modal-body">
@@ -139,10 +141,12 @@
 <script>
 const rowStore = new Map();
 const esc = SimrsAdmin.escapeHtml;
-const currentAdminId = <?= (int) ($currentUser['id'] ?? 0) ?>;
+const usersCfg = document.getElementById('usersPanel').dataset;
+const API_URL = usersCfg.apiUrl;
+const currentAdminId = Number(usersCfg.currentAdminId || 0);
 
 const table = SimrsAdmin.createServerTable({
-    endpoint: '<?= base_url('api/admin/users') ?>',
+    endpoint: API_URL,
     tbodySelector: '#tableBody',
     metaSelector: '#metaInfo',
     prevSelector: '#btnPrev',
@@ -222,7 +226,7 @@ window.openPw = (id) => {
 
 window.toggleRow = async (id) => {
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/users') ?>/${id}/status`, { method: 'PATCH', body: {} });
+        const res = await SimrsAdmin.apiRequest(`${API_URL}/${id}/status`, { method: 'PATCH', body: {} });
         SimrsAdmin.toast(res.message);
         table.reload();
     } catch (e) {
@@ -245,7 +249,7 @@ document.getElementById('entityForm').addEventListener('submit', async (e) => {
         body.password = document.getElementById('password').value;
     }
     try {
-        const url = id ? `<?= base_url('api/admin/users') ?>/${id}` : '<?= base_url('api/admin/users') ?>';
+        const url = id ? `${API_URL}/${id}` : API_URL;
         const res = await SimrsAdmin.apiRequest(url, { method: id ? 'PUT' : 'POST', body });
         SimrsAdmin.toast(res.message);
         closeModal();
@@ -259,7 +263,7 @@ document.getElementById('pwForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('pwUserId').value;
     try {
-        const res = await SimrsAdmin.apiRequest(`<?= base_url('api/admin/users') ?>/${id}/password`, {
+        const res = await SimrsAdmin.apiRequest(`${API_URL}/${id}/password`, {
             method: 'PATCH',
             body: { password: document.getElementById('new_password').value }
         });

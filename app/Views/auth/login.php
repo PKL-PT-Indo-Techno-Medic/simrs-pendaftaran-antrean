@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login SIMRS-REG | Modul Pendaftaran &amp; Antrean</title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('assets/img/favicon-32x32.png?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="16x16" href="<?= base_url('assets/img/favicon-16x16.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('assets/img/apple-touch-icon.png?v=2') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body class="login-page">
@@ -48,9 +53,12 @@
                 <circle cx="194" cy="88" r="3" fill="#ffffff"/>
                 <circle cx="206" cy="88" r="3" fill="#ffffff"/>
             </svg>
-            <div style="margin-top:10px;text-align:center;">
-                <strong style="color:#1e88e5;font-size:15px;">SIMRS-REG (Titik 1)</strong>
-                <div style="font-size:12px;color:#64748b;margin-top:2px;">Sistem Informasi Pendaftaran &amp; Antrean</div>
+            <div style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;">
+                <img src="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>" alt="Logo Anu Medicine Internasional" width="36" height="36" style="display:block;border-radius:8px;flex-shrink:0;">
+                <div>
+                    <strong style="color:#0f62fe;font-size:15px;display:block;line-height:1.2;">SIMRS-REG (Titik 1)</strong>
+                    <div style="font-size:12px;color:#64748b;margin-top:2px;">Sistem Informasi Pendaftaran &amp; Antrean</div>
+                </div>
             </div>
         </div>
 

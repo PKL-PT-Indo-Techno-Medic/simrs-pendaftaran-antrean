@@ -3,9 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-name" content="<?= esc(csrf_token()) ?>">
     <meta name="csrf-token" content="<?= esc(csrf_hash()) ?>">
     <meta name="csrf-header" content="<?= esc(config('Security')->headerName) ?>">
     <title><?= esc($title) ?> | <?= esc($rsNama) ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('assets/img/favicon-32x32.png?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="16x16" href="<?= base_url('assets/img/favicon-16x16.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('assets/img/apple-touch-icon.png?v=2') ?>">
     <style>
         * { box-sizing: border-box; }
         body {
@@ -64,6 +70,7 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            gap: 10px;
             text-decoration: none;
             width: 100%;
         }
@@ -91,6 +98,9 @@
         .key-btn {
             min-height: 56px;
             min-width: 56px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             font-size: 22px;
             font-weight: 700;
             border: 2px solid #cbd5e1;
@@ -129,7 +139,8 @@
 </head>
 <body>
 <header>
-    <div>
+    <div style="display:flex;align-items:center;gap:12px;">
+        <img src="<?= base_url('assets/img/logo-anu-medicine.svg?v=2') ?>" alt="Logo Anu Medicine Internasional" width="38" height="38" style="display:block;border-radius:9px;flex-shrink:0;">
         <h1><?= esc($rsNama) ?> — Anjungan Pendaftaran Mandiri (APM)</h1>
     </div>
     <div class="step-badge" id="stepIndicator">Langkah 1 dari 4</div>
@@ -143,10 +154,12 @@
             <p class="kiosk-sub">Silakan sentuh pilihan layanan Anda di bawah ini:</p>
             <div style="display:flex;flex-direction:column;gap:16px;">
                 <button type="button" class="kiosk-btn kiosk-btn-primary" style="min-height:92px;font-size:24px;" onclick="goStep(2)">
-                    ✓ CHECK-IN PASIEN LAMA (SUDAH DAFTAR)
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                    CHECK-IN PASIEN LAMA (SUDAH DAFTAR)
                 </button>
                 <a href="<?= base_url('antrean-tiket') ?>" class="kiosk-btn kiosk-btn-secondary" style="min-height:76px;font-size:20px;">
-                    🎫 PASIEN BARU / ESKALASI LOKET ADMISI
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+                    PASIEN BARU / ESKALASI LOKET ADMISI
                 </a>
             </div>
         </section>
@@ -170,14 +183,14 @@
                 <button type="button" class="key-btn" onclick="appendKey('9')">9</button>
                 <button type="button" class="key-btn" onclick="clearInput()">HAPUS</button>
                 <button type="button" class="key-btn" onclick="appendKey('0')">0</button>
-                <button type="button" class="key-btn" onclick="backspaceInput()">⌫</button>
+                <button type="button" class="key-btn" aria-label="Hapus satu karakter" onclick="backspaceInput()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg></button>
             </div>
 
             <div id="lookupError" class="status-banner banner-422" style="display:none;"></div>
 
             <div class="grid-2">
-                <button type="button" class="kiosk-btn kiosk-btn-outline" onclick="goStep(1)">← Kembali</button>
-                <button type="button" class="kiosk-btn kiosk-btn-primary" onclick="lookupReservation()">Lanjut Cari Data →</button>
+                <button type="button" class="kiosk-btn kiosk-btn-outline" onclick="goStep(1)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Kembali</button>
+                <button type="button" class="kiosk-btn kiosk-btn-primary" onclick="lookupReservation()">Lanjut Cari Data <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
             </div>
         </section>
 
@@ -189,9 +202,10 @@
             <div id="confirmSummary" class="summary-box"></div>
 
             <div class="grid-2">
-                <button type="button" class="kiosk-btn kiosk-btn-outline" onclick="goStep(2)">← Ganti Kode</button>
+                <button type="button" class="kiosk-btn kiosk-btn-outline" onclick="goStep(2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Ganti Kode</button>
                 <button type="button" class="kiosk-btn kiosk-btn-primary" id="btnConfirmCheckin" onclick="submitCheckin()">
-                    KONFIRMASI &amp; CHECK-IN SEKARANG ✓
+                    KONFIRMASI &amp; CHECK-IN SEKARANG
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 </button>
             </div>
         </section>
@@ -204,18 +218,24 @@
 
             <div class="grid-2" id="resultActions">
                 <button type="button" class="kiosk-btn kiosk-btn-outline" onclick="resetKiosk()">Selesai / Kembali ke Awal</button>
-                <button type="button" class="kiosk-btn kiosk-btn-primary" id="btnPrintSlip" onclick="window.print()" style="display:none;">🖨 Cetak Antrean &amp; SEP</button>
+                <button type="button" class="kiosk-btn kiosk-btn-primary" id="btnPrintSlip" onclick="window.print()" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Cetak Antrean &amp; SEP</button>
                 <a href="<?= base_url('antrean-tiket') ?>" class="kiosk-btn kiosk-btn-warning" id="btnGoEscalation" style="display:none;">
-                    🎫 Ambil Tiket Loket Eskalasi
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+                    Ambil Tiket Loket Eskalasi
                 </a>
             </div>
         </section>
     </div>
 </main>
 
+<div id="apmConfig" hidden
+     data-lookup-url="<?= esc(base_url('api/apm/lookup'), 'attr') ?>"
+     data-checkin-url="<?= esc(base_url('api/apm/checkin'), 'attr') ?>"></div>
+<script src="<?= base_url('assets/js/simrs-ajax.js?v=1') ?>"></script>
 <script src="<?= base_url('assets/js/admin-table.js') ?>"></script>
 <script>
 const esc = SimrsAdmin.escapeHtml;
+const apmCfg = document.getElementById('apmConfig').dataset;
 let currentBooking = null;
 
 function goStep(n) {
@@ -287,7 +307,7 @@ async function lookupReservation() {
     }
 
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/apm/lookup') ?>', {
+        const res = await SimrsAdmin.apiRequest(apmCfg.lookupUrl, {
             method: 'POST',
             body: { scan_code: code }
         });
@@ -319,7 +339,7 @@ async function submitCheckin() {
     details.style.display = 'none';
 
     try {
-        const res = await SimrsAdmin.apiRequest('<?= base_url('api/apm/checkin') ?>', {
+        const res = await SimrsAdmin.apiRequest(apmCfg.checkinUrl, {
             method: 'POST',
             body: { kode_booking: currentBooking.kode_booking }
         });

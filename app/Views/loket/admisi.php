@@ -28,9 +28,10 @@
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <button type="button" class="btn btn-primary" style="min-height:48px;" id="btnCallNext">📢 Panggil Berikutnya (Task 2)</button>
+            <button type="button" class="btn btn-warning" style="min-height:48px;" id="btnCallPriority">⭐ Panggil Prioritas (Lansia/Difabel)</button>
             <button type="button" class="btn btn-info" style="min-height:48px;background:#0284c7;color:#fff;" id="btnRecall" disabled>🔁 Panggil Ulang</button>
-            <button type="button" class="btn btn-warning" style="min-height:48px;" id="btnSkip" disabled>⏭ Lewati (LEWAT)</button>
-            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#0f766e;color:#0f766e;" id="btnFinish" disabled>✓ Selesai Layani</button>
+            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#d97706;color:#b45309;" id="btnSkip" disabled>⏭ Lewati (LEWAT)</button>
+            <button type="button" class="btn btn-outline" style="min-height:48px;border-color:#0f766e;color:#0f766e;grid-column:1 / -1;" id="btnFinish" disabled>✓ Selesai Layani</button>
         </div>
     </div>
 
@@ -260,6 +261,20 @@ document.getElementById('btnCallNext').addEventListener('click', async () => {
         const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/panggil') ?>', {
             method: 'POST',
             body: { loket_admisi_id: document.getElementById('activeLoketId').value }
+        });
+        setActiveTicket(res.data);
+        SimrsAdmin.toast(res.message);
+        table.reload();
+    } catch (err) {
+        SimrsAdmin.toast(err.message, 'error');
+    }
+});
+
+document.getElementById('btnCallPriority').addEventListener('click', async () => {
+    try {
+        const res = await SimrsAdmin.apiRequest('<?= base_url('api/loket/panggil') ?>', {
+            method: 'POST',
+            body: { loket_admisi_id: document.getElementById('activeLoketId').value, hanya_prioritas: true }
         });
         setActiveTicket(res.data);
         SimrsAdmin.toast(res.message);

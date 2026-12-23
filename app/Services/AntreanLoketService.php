@@ -158,10 +158,11 @@ class AntreanLoketService
 
     /**
      * Petugas Admisi memanggil tiket berikutnya (atau tiket spesifik) & memicu Hook Task ID 2.
+     * Mendukung Priority Queue (PRIORITAS -> ESKALASI -> BARU/UMUM) + PostgreSQL FOR UPDATE SKIP LOCKED.
      *
      * @return array{ticket: array<string, mixed>, task_hook: array<string, mixed>}
      */
-    public function panggilTiket(int $loketAdmisiId, int $petugasId, ?int $specificTicketId = null): array
+    public function panggilTiket(int $loketAdmisiId, int $petugasId, ?int $specificTicketId = null, bool $hanyaPrioritas = false): array
     {
         $loket = (new LoketAdmisiModel())->find($loketAdmisiId);
         if (! $loket) {
@@ -187,25 +188,30 @@ class AntreanLoketService
                      FROM antrean_loket a
                      WHERE a.id = ? AND a.status_panggil IN ('MENUNGGU', 'LEWAT')
                      LIMIT 1
-                     FOR UPDATE",
+                     FOR UPDATE OF a SKIP LOCKED",
                     [$specificTicketId]
                 );
             } else {
-                // Prioritaskan (1) jenis sesuai tipe loket & zona sama, (2) zona sama, (3) loket ini.
+                $prioritasCond = $hanyaPrioritas ? "AND a.jenis_antrean = 'PRIORITAS'" : '';
+                // Priority Queue (PRIORITAS=0 -> ESKALASI=1 -> BARU/UMUM=2) lalu zona/loket + SKIP LOCKED anti-bentrok.
                 $ticketQuery = $db->query(
                     "SELECT a.*
                      FROM antrean_loket a
                      LEFT JOIN loket_admisi l ON l.id = a.loket_id
-                     WHERE a.tgl_antrean = ? AND a.status_panggil = 'MENUNGGU'
+                     WHERE a.tgl_antrean = ? AND a.status_panggil = 'MENUNGGU' {$prioritasCond}
                      ORDER BY
+                       CASE a.jenis_antrean
+                            WHEN 'PRIORITAS' THEN 0
+                            WHEN 'ESKALASI'  THEN 1
+                            ELSE 2 END ASC,
                        CASE WHEN l.zona_layanan = ? AND a.jenis_antrean = ? THEN 0
                             WHEN l.zona_layanan = ? THEN 1
                             WHEN a.loket_id = ? THEN 2
-                            ELSE 3 END,
+                            ELSE 3 END ASC,
                        a.waktu_ambil ASC,
                        a.id ASC
                      LIMIT 1
-                     FOR UPDATE OF a",
+                     FOR UPDATE OF a SKIP LOCKED",
                     [$today, $zonaLoket, $targetJenis ?? '', $zonaLoket, $loketAdmisiId]
                 );
             }
@@ -218,7 +224,12 @@ class AntreanLoketService
             if (! $ticketRow) {
                 $db->transRollback();
                 $txActive = false;
-                throw new RuntimeException('Tidak ada antrean MENUNGGU pada zona/loket ini.', 404);
+                throw new RuntimeException(
+                    $hanyaPrioritas
+                        ? 'Tidak ada antrean PRIORITAS yang sedang menunggu.'
+                        : 'Tidak ada antrean MENUNGGU pada zona/loket ini (atau sedang dipanggil loket lain).',
+                    404
+                );
             }
 
             $updateQuery = $db->query(
@@ -227,7 +238,7 @@ class AntreanLoketService
                      user_admisi_id = ?,
                      status_panggil = 'DIPANGGIL',
                      jumlah_panggil = jumlah_panggil + 1,
-                     waktu_panggil = ?
+                     waktu_panggil = COALESCE(waktu_panggil, ?)
                  WHERE id = ?
                  RETURNING id, loket_id, user_admisi_id, tgl_antrean, nomor_antrean_loket,
                            jenis_antrean, waktu_ambil, waktu_panggil, waktu_selesai,
@@ -420,9 +431,11 @@ class AntreanLoketService
             'kode_tiket'          => $nomor,
             'jenis_antrean'       => (string) ($row['jenis_antrean'] ?? ''),
             'waktu_ambil'         => (string) ($row['waktu_ambil'] ?? ''),
+            't1_jam'              => ! empty($row['waktu_ambil']) ? substr((string) $row['waktu_ambil'], 11, 8) : '-',
             'waktu_ambil_ms'      => $waktuAmbilMs,
             'task_id_1_ms'        => $waktuAmbilMs,
             'waktu_panggil'       => $row['waktu_panggil'] ?? null,
+            't2_jam'              => ! empty($row['waktu_panggil']) ? substr((string) $row['waktu_panggil'], 11, 8) : '-',
             'waktu_panggil_ms'    => $waktuPanggilMs,
             'waktu_selesai'       => $row['waktu_selesai'] ?? null,
             'jumlah_panggil'      => (int) ($row['jumlah_panggil'] ?? 0),

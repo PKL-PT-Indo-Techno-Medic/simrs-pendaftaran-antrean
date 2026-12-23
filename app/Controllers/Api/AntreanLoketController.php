@@ -65,8 +65,10 @@ class AntreanLoketController extends BaseAdminApiController
     public function panggil(): ResponseInterface
     {
         $raw              = $this->getPayload();
-        $loketAdmisiId    = (int) ($raw['loket_admisi_id'] ?? 0);
-        $specificTicketId = isset($raw['ticket_id']) && is_numeric($raw['ticket_id']) ? (int) $raw['ticket_id'] : null;
+        $loketAdmisiId    = (int) ($raw['loket_admisi_id'] ?? $raw['loket_id'] ?? 0);
+        $rawTicketId      = $raw['ticket_id'] ?? $raw['tiket_id'] ?? null;
+        $specificTicketId = is_numeric($rawTicketId) ? (int) $rawTicketId : null;
+        $hanyaPrioritas   = filter_var($raw['hanya_prioritas'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $user             = session()->get('user');
         $petugasId        = (int) ($user['id'] ?? 0);
 
@@ -75,10 +77,10 @@ class AntreanLoketController extends BaseAdminApiController
         }
 
         try {
-            $res = (new AntreanLoketService())->panggilTiket($loketAdmisiId, $petugasId, $specificTicketId);
+            $res = (new AntreanLoketService())->panggilTiket($loketAdmisiId, $petugasId, $specificTicketId, $hanyaPrioritas);
 
             return $this->jsonSuccess([
-                'message'   => 'Memanggil nomor antrean ' . $res['ticket']['kode_tiket'] . ' (Task ID 2 tercatat).',
+                'message'   => 'Memanggil nomor antrean ' . $res['ticket']['kode_tiket'] . ' (' . $res['ticket']['jenis_antrean'] . ' · Task ID 2 tercatat).',
                 'data'      => $res['ticket'],
                 'task_hook' => $res['task_hook'],
             ]);

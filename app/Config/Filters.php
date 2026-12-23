@@ -82,8 +82,8 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // Kecualikan API JWT stateless (api/v1/*); pertahankan proteksi CSRF untuk rute Web UI & session API Dev 2
-            'csrf' => ['except' => ['api/v1/*']],
+            // Kecualikan API stateless (api/v1/* JWT & api/ws-bpjs/* WS BPJS MJKN); pertahankan CSRF untuk Web UI & session AJAX
+            'csrf' => ['except' => ['api/v1/*', 'api/ws-bpjs/*']],
             'invalidchars',
         ],
         'after' => [

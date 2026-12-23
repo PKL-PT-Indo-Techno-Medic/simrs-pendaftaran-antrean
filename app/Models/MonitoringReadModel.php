@@ -87,10 +87,10 @@ class MonitoringReadModel
         $hasReg  = $this->db->tableExists('registrasi_antrean');
         $builder = $this->db->table('bridging_logs');
         if ($hasReg) {
-            $builder->select("bridging_logs.*, registrasi_antrean.kode_booking, COALESCE((bridging_logs.response_masked->'_retry_meta'->>'attempts')::int, CASE WHEN bridging_logs.status_retry = 'RESOLVED' THEN 1 ELSE 0 END) AS retry_attempts", false)
+            $builder->select("bridging_logs.*, registrasi_antrean.kode_booking, COALESCE(NULLIF(bridging_logs.response_masked->'_retry_meta'->>'attempts', '')::int, CASE WHEN bridging_logs.status_retry IN ('RESOLVED', 'EXHAUSTED') THEN 1 ELSE 0 END) AS retry_attempts", false)
                 ->join('registrasi_antrean', 'registrasi_antrean.id = bridging_logs.registrasi_id', 'left');
         } else {
-            $builder->select("bridging_logs.*, COALESCE((bridging_logs.response_masked->'_retry_meta'->>'attempts')::int, CASE WHEN bridging_logs.status_retry = 'RESOLVED' THEN 1 ELSE 0 END) AS retry_attempts", false);
+            $builder->select("bridging_logs.*, COALESCE(NULLIF(bridging_logs.response_masked->'_retry_meta'->>'attempts', '')::int, CASE WHEN bridging_logs.status_retry IN ('RESOLVED', 'EXHAUSTED') THEN 1 ELSE 0 END) AS retry_attempts", false);
         }
 
         $searchCols = ['bridging_logs.layanan', 'bridging_logs.endpoint', 'bridging_logs.pesan_error'];

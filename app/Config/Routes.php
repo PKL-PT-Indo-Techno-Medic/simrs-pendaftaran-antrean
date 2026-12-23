@@ -164,6 +164,17 @@ $routes->group('api/admin', ['filter' => 'web_auth:ADMIN'], static function (Rou
 });
 
 // =========================================================================
+// WEB SERVICE RESMI BPJS MOBILE JKN (WS RS ANTROL V2)
+// =========================================================================
+$routes->group('api/ws-bpjs', static function (RouteCollection $routes) {
+    $routes->get('token', 'Api\MjknWebhookController::token');
+    $routes->post('antrean', 'Api\MjknWebhookController::ambilAntrean');
+    $routes->post('antrean/status', 'Api\MjknWebhookController::sisaAntrean');
+    $routes->post('antrean/batal', 'Api\MjknWebhookController::batalAntrean');
+    $routes->post('antrean/checkin', 'Api\MjknWebhookController::checkIn');
+});
+
+// =========================================================================
 // 2. RUTE CORE API ENGINE, AUTH JWT, TRANSAKSI & BRIDGING BPJS (DEV 1)
 // =========================================================================
 $routes->get('api/health-db', 'Api\HealthController::index');

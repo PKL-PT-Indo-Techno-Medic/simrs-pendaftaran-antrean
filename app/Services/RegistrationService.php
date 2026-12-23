@@ -813,6 +813,145 @@ class RegistrationService
     }
 
 
+    /**
+     * DETAIL RESERVASI + POSISI ANTREAN REAL-TIME (Untuk Kartu HP E-Pasien)
+     * Menghitung nomor sedang dilayani, urutan pasien, dan sisa antrean di depan secara langsung dari PostgreSQL.
+     */
+    public function getLiveTicketByKodeBooking(string $kodeBooking): ?array
+    {
+        $row = $this->db->query(
+            'SELECT r.id, r.no_rawat, r.kode_booking, r.pasien_id, r.kuota_harian_id,
+                    r.kanal_daftar, r.jenis_kunjungan, r.nomor_antrean_poli,
+                    r.estimasi_dilayani, r.waktu_checkin, r.status_antrean, r.created_at,
+                    k.tgl_periksa, k.nomor_urut_terakhir, k.status_kuota,
+                    j.sesi, j.jam_mulai, j.jam_selesai,
+                    ps.no_rm, ps.nama_lengkap AS nama_pasien,
+                    pl.kode_poli_rs, pl.nama_poli, pl.zona_layanan,
+                    d.nama_dokter, d.spesialisasi,
+                    pj.kode_penjamin, pj.nama_penjamin, pj.tipe_penjamin,
+                    s.no_sep
+             FROM registrasi_antrean r
+             JOIN pasien ps ON ps.id = r.pasien_id
+             JOIN kuota_harian k ON k.id = r.kuota_harian_id
+             JOIN jadwal_dokter j ON j.id = k.jadwal_dokter_id
+             JOIN poliklinik pl ON pl.id = j.poliklinik_id
+             JOIN dokter d ON d.id = j.dokter_id
+             JOIN penjamin pj ON pj.id = r.penjamin_id
+             LEFT JOIN sep_bpjs s ON s.registrasi_id = r.id AND s.status_sep = \'AKTIF\'
+             WHERE UPPER(r.kode_booking) = UPPER(?)
+             LIMIT 1',
+            [trim($kodeBooking)]
+        )->getRowArray();
+
+        if (! $row) {
+            return null;
+        }
+
+        $kuotaId = (int) $row['kuota_harian_id'];
+        $regId   = (int) $row['id'];
+        $status  = strtoupper((string) $row['status_antrean']);
+
+        // 1. Cari nomor antrean yang SEDANG DIPANGGIL saat ini pada jadwal & tanggal yang sama
+        $currentCall = $this->db->query(
+            "SELECT nomor_antrean_poli, status_antrean
+             FROM registrasi_antrean
+             WHERE kuota_harian_id = ? AND status_antrean = 'DIPANGGIL'
+             ORDER BY id DESC
+             LIMIT 1",
+            [$kuotaId]
+        )->getRowArray();
+
+        // Fallback jika belum ada yang DIPANGGIL: cek terakhir yang SELESAI
+        $lastServed = null;
+        if (! $currentCall) {
+            $lastServed = $this->db->query(
+                "SELECT nomor_antrean_poli
+                 FROM registrasi_antrean
+                 WHERE kuota_harian_id = ? AND status_antrean = 'SELESAI'
+                 ORDER BY id DESC
+                 LIMIT 1",
+                [$kuotaId]
+            )->getRowArray();
+        }
+
+        // 2. Hitung metrik posisi antrean real-time (1 query agregat PostgreSQL)
+        $stats = $this->db->query(
+            "SELECT
+                COUNT(*) FILTER (WHERE status_antrean != 'BATAL') AS total_aktif,
+                COUNT(*) FILTER (WHERE status_antrean = 'SELESAI') AS total_selesai,
+                COUNT(*) FILTER (WHERE status_antrean != 'BATAL' AND id <= ?) AS urutan_anda,
+                COUNT(*) FILTER (
+                    WHERE status_antrean IN ('BOOKED', 'CHECKED_IN', 'PENDING_BRIDGING', 'DIPANGGIL')
+                      AND id < ?
+                ) AS di_depan_anda
+             FROM registrasi_antrean
+             WHERE kuota_harian_id = ?",
+            [$regId, $regId, $kuotaId]
+        )->getRowArray();
+
+        $sisaDiDepan = in_array($status, ['DIPANGGIL', 'SELESAI', 'BATAL'], true)
+            ? 0
+            : (int) ($stats['di_depan_anda'] ?? 0);
+
+        $sedangDilayani = $currentCall['nomor_antrean_poli']
+            ?? ($lastServed ? $lastServed['nomor_antrean_poli'] . ' (Selesai)' : 'Belum dimulai');
+
+        $row['antrean_realtime'] = [
+            'sedang_dilayani'       => $sedangDilayani,
+            'urutan_anda'           => (int) ($stats['urutan_anda'] ?? 1),
+            'sisa_antrean_di_depan' => $sisaDiDepan,
+            'total_antrean_aktif'   => (int) ($stats['total_aktif'] ?? 1),
+            'total_selesai'         => (int) ($stats['total_selesai'] ?? 0),
+            'updated_at'            => (new DateTimeImmutable('now', $this->tz))->format('Y-m-d H:i:s'),
+        ];
+
+        return $row;
+    }
+
+    /**
+     * Ambil daftar booking aktif terbaru milik pasien (hari ini & mendatang)
+     * agar tiket tidak hilang meski halaman di-refresh di HP.
+     */
+    public function getLatestActiveBookingsForPatient(?int $pasienId = null, ?string $noRm = null, ?string $namaHint = null): array
+    {
+        $today  = (new DateTimeImmutable('now', $this->tz))->format('Y-m-d');
+        $where  = ["r.status_antrean != 'BATAL'", 'k.tgl_periksa >= ?'];
+        $params = [$today];
+
+        if ($pasienId !== null && $pasienId > 0) {
+            $where[]  = 'r.pasien_id = ?';
+            $params[] = $pasienId;
+        } elseif ($noRm !== null && trim($noRm) !== '') {
+            $where[]  = 'UPPER(ps.no_rm) = UPPER(?)';
+            $params[] = trim($noRm);
+        } elseif ($namaHint !== null && trim($namaHint) !== '') {
+            $cleanName = trim((string) preg_replace('/\s*\(pasien\)\s*$/i', '', $namaHint));
+            $where[]   = 'ps.nama_lengkap ILIKE ?';
+            $params[]  = '%' . $cleanName . '%';
+        } else {
+            return [];
+        }
+
+        $sql = 'SELECT r.kode_booking
+                FROM registrasi_antrean r
+                JOIN pasien ps ON ps.id = r.pasien_id
+                JOIN kuota_harian k ON k.id = r.kuota_harian_id
+                WHERE ' . implode(' AND ', $where) . '
+                ORDER BY r.created_at DESC, r.id DESC
+                LIMIT 5';
+
+        $codes = $this->db->query($sql, $params)->getResultArray();
+        $list  = [];
+        foreach ($codes as $c) {
+            $detail = $this->getLiveTicketByKodeBooking($c['kode_booking']);
+            if ($detail) {
+                $list[] = $detail;
+            }
+        }
+
+        return $list;
+    }
+
     private function fail(int $httpStatus, string $message): array
     {
         return [

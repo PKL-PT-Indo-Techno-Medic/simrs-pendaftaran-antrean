@@ -243,6 +243,7 @@ function toggleMasterMenu() {
 }
 </script>
 <script src="<?= base_url('assets/js/patient-responsive.js?v=2') ?>"></script>
+<script src="<?= base_url('assets/js/epasien-ticket-live.js?v=1') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

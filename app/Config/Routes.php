@@ -25,6 +25,8 @@ $routes->group('', ['filter' => ['auth', 'role:ADMIN,ADMISI,PASIEN']], static fu
     $routes->get('e-pasien', 'PortalController::index');
     $routes->get('e-pasien/status', 'PortalController::status');
 });
+// Tiket Aktif & Posisi Antrean Real-Time E-Pasien (Web Session / Fetch Polling)
+$routes->get('api/e-pasien/tiket-aktif', 'Api\EPasienTicketController::activeTicket');
 $routes->group('api/portal', ['filter' => ['auth', 'role:ADMIN,ADMISI,PASIEN']], static function (RouteCollection $routes) {
     $routes->get('slots', 'Api\PortalApiController::slots');
     $routes->post('booking', 'Api\PortalApiController::booking');
@@ -182,6 +184,9 @@ $routes->group('api/v1', static function ($routes) {
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI'],
     ]);
     $routes->get('registrations/(:segment)', 'Api\RegistrationController::show/$1', [
+        'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK,PASIEN'],
+    ]);
+    $routes->get('registrations/(:segment)/live-status', 'Api\EPasienTicketController::activeTicket/$1', [
         'filter' => ['jwt', 'rbac:ADMIN,ADMISI,APM_KIOSK,PASIEN'],
     ]);
 

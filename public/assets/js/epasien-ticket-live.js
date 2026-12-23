@@ -1,7 +1,7 @@
 (function () {
-  const path = window.location.pathname.toLowerCase();
-  const isTargetPage = path.includes('dashboard') || path.includes('e-pasien');
-  if (!isTargetPage) return;
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const isDashboardPage = path === '/dashboard' || path.endsWith('/dashboard');
+  if (!isDashboardPage) return;
 
   const STORAGE_KEY = 'simrs_epasien_active_kode';
   const POLL_MS     = 10000;

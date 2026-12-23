@@ -64,11 +64,13 @@ class AuthController extends BaseController
 
         $pasienId = ! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null;
         if ($pasienId === null && strtoupper((string) ($user['kode_role'] ?? '')) === 'PASIEN') {
+            $cleanNama = trim((string) preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $user['nama_lengkap']));
             $pasienRow = model('PasienModel')
                 ->where('status_pasien', 'AKTIF')
                 ->groupStart()
                     ->where('no_rm', $user['username'])
                     ->orWhere('LOWER(nama_lengkap)', strtolower((string) $user['nama_lengkap']))
+                    ->orWhere('LOWER(nama_lengkap)', strtolower($cleanNama))
                 ->groupEnd()
                 ->first();
             $pasienId = $pasienRow ? (int) $pasienRow['id'] : null;

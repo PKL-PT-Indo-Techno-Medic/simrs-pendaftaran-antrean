@@ -2,10 +2,14 @@
 
 namespace App\Filters;
 
+use App\Models\PasienModel;
 use App\Models\UserModel;
 use CodeIgniter\Filters\FilterInterface;
+use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
+use Config\Services;
+use Config\Session;
 
 /**
  * Filter Autentikasi & Session Timeout (NFR-03 / NFR-04).
@@ -21,8 +25,8 @@ class AuthFilter implements FilterInterface
             return $this->unauthenticatedResponse($request, 'Silakan login terlebih dahulu.');
         }
 
-        $timeout     = config('Session')->expiration ?: 7200;
-        $lastActive  = (int) ($session->get('last_activity') ?? 0);
+        $timeout    = config(Session::class)->expiration ?: 7200;
+        $lastActive = (int) ($session->get('last_activity') ?? 0);
         if ($lastActive > 0 && (time() - $lastActive) > $timeout) {
             $session->destroy();
 
@@ -42,14 +46,16 @@ class AuthFilter implements FilterInterface
             ? (int) $dbUser['pasien_id']
             : (! empty($user['pasien_id']) ? (int) $user['pasien_id'] : null);
         if ($pasienId === null && strtoupper((string) ($dbUser['kode_role'] ?? '')) === 'PASIEN') {
-            $pasienRow = model('PasienModel')
+            $cleanNama = trim((string) preg_replace('/\s*\([^)]*\)\s*$/', '', (string) $dbUser['nama_lengkap']));
+            $pasienRow = (new PasienModel())
                 ->where('status_pasien', 'AKTIF')
                 ->groupStart()
                     ->where('no_rm', $dbUser['username'])
                     ->orWhere('LOWER(nama_lengkap)', strtolower((string) $dbUser['nama_lengkap']))
+                    ->orWhere('LOWER(nama_lengkap)', strtolower($cleanNama))
                 ->groupEnd()
                 ->first();
-            $pasienId = $pasienRow ? (int) $pasienRow['id'] : null;
+            $pasienId = is_array($pasienRow) ? (int) $pasienRow['id'] : null;
         }
 
         // Segarkan data role/nama dan last_activity
@@ -74,9 +80,10 @@ class AuthFilter implements FilterInterface
 
     private function unauthenticatedResponse(RequestInterface $request, string $message): ResponseInterface
     {
-        $path = trim($request->getUri()->getPath(), '/');
-        if ($request->isAJAX() || str_starts_with($path, 'api/') || str_contains($request->getHeaderLine('Accept'), 'application/json')) {
-            return service('response')
+        $path   = trim($request->getUri()->getPath(), '/');
+        $isAjax = $request instanceof IncomingRequest && $request->isAJAX();
+        if ($isAjax || str_starts_with($path, 'api/') || str_contains($request->getHeaderLine('Accept'), 'application/json')) {
+            return Services::response()
                 ->setStatusCode(401)
                 ->setJSON([
                     'status'  => 'ERROR',

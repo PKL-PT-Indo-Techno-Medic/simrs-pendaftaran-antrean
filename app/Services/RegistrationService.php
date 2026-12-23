@@ -792,6 +792,25 @@ class RegistrationService
 
             $this->db->transCommit();
 
+            // Kirim Task ID Antrol otomatis untuk transisi pelayanan poliklinik (FR-08)
+            // DIPANGGIL -> Task ID 4, SELESAI -> Task ID 5
+            $antrolTask = null;
+            $taskMap    = [
+                VisitStateMachine::STATUS_DIPANGGIL => 4,
+                VisitStateMachine::STATUS_SELESAI   => 5,
+            ];
+            if (isset($taskMap[$targetStatus])) {
+                $taskId   = $taskMap[$targetStatus];
+                $lastLog  = $this->db->query(
+                    'SELECT COALESCE(MAX(waktu_ms), 0) AS max_ms FROM antrol_task_logs WHERE registrasi_id = ?',
+                    [(int) $reg['id']]
+                )->getRowArray();
+                $nowMs    = (int) round(microtime(true) * 1000);
+                $taskMs   = max($nowMs, ((int) ($lastLog['max_ms'] ?? 0)) + 1);
+                $taskRes  = (new AntrolTaskService())->pushTask((string) $reg['kode_booking'], $taskId, $taskMs, false);
+                $antrolTask = $taskRes['data'] ?? ['task_id' => $taskId, 'status_kirim' => $taskRes['success'] ? 'SUCCESS' : 'FAILED', 'message' => $taskRes['message'] ?? ''];
+            }
+
             return [
                 'success'     => true,
                 'http_status' => 200,
@@ -801,6 +820,7 @@ class RegistrationService
                     'status_sebelumnya' => $reg['status_antrean'],
                     'status_antrean'    => $targetStatus,
                     'next_allowed'      => VisitStateMachine::allowedNext($targetStatus),
+                    'antrol_task'       => $antrolTask,
                 ],
             ];
         } catch (DomainException $e) {
